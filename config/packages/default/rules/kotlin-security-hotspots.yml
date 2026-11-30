@@ -1,0 +1,64 @@
+# Kotlin security hotspots (Sonar-parity). Java rules also apply when mixed.
+rules:
+  - id: agentic.kotlin.security.runtime-exec
+    message: >
+      Runtime.exec / ProcessBuilder with unsanitized input is a command-injection
+      hotspot. Prefer argument lists and allow-listed binaries.
+    languages: [kotlin]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-78"]
+      agentic_fix: |
+        (1) Use ProcessBuilder with a List of args (2) never concat user input
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec($CMD)
+      - pattern: Runtime.getRuntime().exec($CMD, ...)
+      - pattern: ProcessBuilder($CMD, ...)
+
+  - id: agentic.kotlin.security.script-engine-eval
+    message: >
+      ScriptEngine.eval is dynamic code execution — untrusted input can RCE.
+    languages: [kotlin]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-95"]
+      agentic_fix: |
+        Prefer a typed API or allow-listed interpreter; never eval user input.
+    pattern: $ENGINE.eval($CODE)
+
+  - id: agentic.kotlin.security.weak-hash
+    message: >
+      MD5 / SHA-1 MessageDigest is weak for security-sensitive hashing.
+    languages: [kotlin]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-328"]
+      agentic_fix: |
+        Use SHA-256+ or a password KDF (bcrypt / scrypt / argon2).
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")
+      - pattern: MessageDigest.getInstance("SHA1")
+
+  - id: agentic.kotlin.security.hardcoded-secret
+    message: >
+      Hardcoded credential-like value detected. Use env / secret manager.
+    languages: [kotlin]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-798"]
+      agentic_fix: |
+        Move secrets to environment variables or a vault; rotate if real.
+    patterns:
+      - pattern: |
+          val $KEY = "$VAL"
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key).*
+      - metavariable-regex:
+          metavariable: $VAL
+          regex: (?!change.?me|xxx|todo|placeholder|your[_-]?|example|dummy).{10,}

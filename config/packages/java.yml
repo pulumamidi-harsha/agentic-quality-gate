@@ -1,0 +1,32 @@
+# Java-focused package (Spring / enterprise backends).
+# Extends the same engines as default; Semgrep language packs pick Java/Kotlin from the PR.
+name: java
+description: >
+  Java PR quality — Semgrep java/spring packs, local Java hotspots, duplication,
+  complexity, coverage. Use when the repo is primarily JVM.
+
+engines:
+  semgrep:
+    enabled: true
+    language_packs: true
+    always_packs:
+      - p/security-audit
+      - p/secrets
+      - p/owasp-top-ten
+      - p/github-actions
+    local_rules:
+      - config/packages/default/rules
+
+  duplication:
+    enabled: true
+    engine: jscpd
+    max_pct_new_code: 3
+
+  complexity:
+    enabled: true
+    engine: lizard
+    threshold: 15
+
+  coverage:
+    enabled: true
+    threshold_pct: 80

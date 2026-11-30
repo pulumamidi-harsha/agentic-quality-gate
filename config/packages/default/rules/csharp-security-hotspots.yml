@@ -24,8 +24,57 @@ rules:
     metadata:
       category: security
       cwe: ["CWE-328"]
+      agentic_fix: |
+        Use SHA256.Create() or a password KDF.
     pattern-either:
       - pattern: MD5.Create()
       - pattern: SHA1.Create()
       - pattern: new MD5CryptoServiceProvider()
       - pattern: new SHA1CryptoServiceProvider()
+
+  - id: agentic.csharp.security.hardcoded-secret
+    message: >
+      Hardcoded credential-like value detected. Use env / secret manager.
+    languages: [csharp]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-798"]
+      agentic_fix: |
+        Move secrets to configuration / Key Vault; rotate if real.
+    patterns:
+      - pattern: |
+          $TYPE $KEY = "$VAL";
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key).*
+      - metavariable-regex:
+          metavariable: $VAL
+          regex: (?!change.?me|xxx|todo|placeholder|your[_-]?|example|dummy).{10,}
+
+  - id: agentic.csharp.security.sql-concat
+    message: >
+      SQL built with string concat is an injection hotspot. Use parameters.
+    languages: [csharp]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-89"]
+      agentic_fix: |
+        Use SqlParameter / Dapper parameterized queries.
+    pattern-either:
+      - pattern: $CMD.CommandText = "..." + $X
+      - pattern: $CMD.CommandText = $"...{$X}..."
+
+  - id: agentic.csharp.security.binaryformatter
+    message: >
+      BinaryFormatter deserialization is insecure. Prefer JSON serializers.
+    languages: [csharp]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-502"]
+      agentic_fix: |
+        Use System.Text.Json; never BinaryFormatter on untrusted data.
+    pattern: new BinaryFormatter()
+

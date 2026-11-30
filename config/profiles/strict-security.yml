@@ -1,0 +1,15 @@
+# Security-first profile — soft-fail on secrets and security errors.
+# Complexity / duplication stay warnings so teams are not helpless on smells.
+name: strict-security
+description: Block on secrets and ERROR security findings; smells remain warnings.
+mode: soft_fail
+
+on_pull_request:
+  min_new_lines_for_coverage_dup: 20
+  fail_if:
+    - new_secrets: true
+    - new_findings_severity: [error]
+  warn_if:
+    - new_duplication_pct: "> 3"
+    - changed_file_coverage_pct: "< 80"
+    - complexity_increase: "> 15"

@@ -1,0 +1,15 @@
+# Org default — report freely, do not block merges.
+# Flip teams to soft_fail / hard_fail when signal is trusted.
+name: advisory
+description: Pilot / org-wide default. Secrets and errors are reported; check stays green.
+mode: advisory
+
+on_pull_request:
+  min_new_lines_for_coverage_dup: 20
+  fail_if:
+    - new_secrets: true
+    - new_findings_severity: [error]
+  warn_if:
+    - new_duplication_pct: "> 3"
+    - changed_file_coverage_pct: "< 80"
+    - complexity_increase: "> 15"

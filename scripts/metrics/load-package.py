@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Resolve quality-gate package → engines JSON for the metrics orchestrator."""
+"""Resolve quality-gate package → engines JSON for the metrics orchestrator.
+
+Package name comes from (later wins):
+  quality-gate.yml → resolve-policy / app .agentic-quality-gate.yml →
+  AGENTIC_GATE_PACKAGE / optional 4th argv override.
+"""
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -18,7 +24,7 @@ def _simple_yaml_list(block_lines: List[str]) -> List[str]:
 
 
 def parse_package(text: str) -> Dict[str, Any]:
-    """Minimal YAML subset for packages/default.yml (no PyYAML required)."""
+    """Minimal YAML subset for packages/*.yml (no PyYAML required)."""
     pkg: Dict[str, Any] = {
         "name": "default",
         "semgrep_enabled": True,
@@ -127,18 +133,43 @@ def load_gate_package_name(gate_yml: Path) -> str:
     return "default"
 
 
+def load_name_from_policy(policy_json: Path) -> str:
+    if not policy_json.is_file():
+        return ""
+    try:
+        data = json.loads(policy_json.read_text(encoding="utf-8"))
+        return str(data.get("package") or "").strip()
+    except (OSError, json.JSONDecodeError):
+        return ""
+
+
 def main() -> int:
-    if len(sys.argv) != 4:
+    if len(sys.argv) < 4:
         print(
-            "usage: load-package.py <quality-gate.yml> <packages-dir> <out.json>",
+            "usage: load-package.py <quality-gate.yml> <packages-dir> <out.json> "
+            "[policy.json]",
             file=sys.stderr,
         )
         return 2
     gate_yml = Path(sys.argv[1])
     packages_dir = Path(sys.argv[2])
     out = Path(sys.argv[3])
+    policy_json = Path(sys.argv[4]) if len(sys.argv) > 4 else None
+
     name = load_gate_package_name(gate_yml)
+    if policy_json:
+        from_policy = load_name_from_policy(policy_json)
+        if from_policy:
+            name = from_policy
+    env_pkg = (os.environ.get("AGENTIC_GATE_PACKAGE") or "").strip()
+    if env_pkg:
+        name = env_pkg
+
     pkg_path = packages_dir / f"{name}.yml"
+    if not pkg_path.is_file():
+        print(f"  Package not found: {pkg_path} — falling back to default", file=sys.stderr)
+        name = "default"
+        pkg_path = packages_dir / "default.yml"
     if not pkg_path.is_file():
         print(f"  Package not found: {pkg_path}", file=sys.stderr)
         return 1

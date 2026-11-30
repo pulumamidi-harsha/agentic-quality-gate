@@ -22,10 +22,11 @@ def _strip_comment(line: str) -> str:
     return line.rstrip()
 
 
-def load_gate_config(gate_yml: Path) -> Dict[str, Any]:
-    """Minimal YAML subset parser for quality-gate.yml (no PyYAML required)."""
-    cfg: Dict[str, Any] = {
+def _default_cfg() -> Dict[str, Any]:
+    return {
         "mode": "advisory",
+        "profile": "advisory",
+        "package": "default",
         "min_new_lines_for_coverage_dup": 20,
         "fail_severities": ["error"],
         "fail_on_secrets": True,
@@ -36,55 +37,74 @@ def load_gate_config(gate_yml: Path) -> Dict[str, Any]:
         "complexity_threshold": 15,
         "warn_complexity": True,
     }
-    if not gate_yml.is_file():
-        return cfg
 
-    section: Optional[str] = None
-    for raw in gate_yml.read_text(encoding="utf-8").splitlines():
-        line = _strip_comment(raw)
-        if not line.strip():
-            continue
-        if re.match(r"^mode:\s*", line):
-            cfg["mode"] = line.split(":", 1)[1].strip().strip("\"'")
-            continue
-        if "min_new_lines_for_coverage_dup:" in line:
-            try:
-                cfg["min_new_lines_for_coverage_dup"] = int(
-                    line.split(":", 1)[1].strip()
-                )
-            except ValueError:
-                pass
-            continue
-        if line.strip() == "fail_if:":
-            section = "fail_if"
-            continue
-        if line.strip() == "warn_if:":
-            section = "warn_if"
-            continue
-        if section == "fail_if":
-            if "new_secrets:" in line:
-                cfg["fail_on_secrets"] = "true" in line.lower()
-            m = re.search(r"new_findings_severity:\s*\[([^\]]*)\]", line)
-            if m:
-                cfg["fail_severities"] = [
-                    s.strip().strip("\"'") for s in m.group(1).split(",") if s.strip()
-                ]
-        if section == "warn_if":
-            if "new_duplication_pct" in line or "new_duplication_blocks" in line:
-                cfg["warn_duplication"] = True
-                m = re.search(r">\s*(\d+(?:\.\d+)?)", line)
-                if m and "duplication_pct" in line:
-                    cfg["duplication_pct_threshold"] = float(m.group(1))
-            if "changed_file_coverage_pct" in line:
-                cfg["warn_coverage"] = True
-                m = re.search(r"<\s*(\d+(?:\.\d+)?)", line)
+
+def load_gate_config(gate_yml: Path) -> Dict[str, Any]:
+    """Load resolved gate-policy.json when present, else parse quality-gate.yml."""
+    cfg = _default_cfg()
+
+    # Prefer pre-resolved policy (profiles + app .agentic-quality-gate.yml)
+    policy_path = Path(os.environ.get("AGENTIC_TMP") or "") / "gate-policy.json"
+    if policy_path.is_file():
+        try:
+            data = json.loads(policy_path.read_text(encoding="utf-8"))
+            for k in cfg:
+                if k in data and data[k] is not None:
+                    cfg[k] = data[k]
+            if "fail_severities" in data and isinstance(data["fail_severities"], list):
+                cfg["fail_severities"] = data["fail_severities"]
+        except (OSError, json.JSONDecodeError):
+            pass
+    elif gate_yml.is_file():
+        section: Optional[str] = None
+        for raw in gate_yml.read_text(encoding="utf-8").splitlines():
+            line = _strip_comment(raw)
+            if not line.strip():
+                continue
+            if re.match(r"^mode:\s*", line):
+                cfg["mode"] = line.split(":", 1)[1].strip().strip("\"'")
+                continue
+            if "min_new_lines_for_coverage_dup:" in line:
+                try:
+                    cfg["min_new_lines_for_coverage_dup"] = int(
+                        line.split(":", 1)[1].strip()
+                    )
+                except ValueError:
+                    pass
+                continue
+            if line.strip() == "fail_if:":
+                section = "fail_if"
+                continue
+            if line.strip() == "warn_if:":
+                section = "warn_if"
+                continue
+            if section == "fail_if":
+                if "new_secrets:" in line:
+                    cfg["fail_on_secrets"] = "true" in line.lower()
+                m = re.search(r"new_findings_severity:\s*\[([^\]]*)\]", line)
                 if m:
-                    cfg["coverage_threshold"] = float(m.group(1))
-            if "complexity_increase" in line or "complexity" in line:
-                cfg["warn_complexity"] = True
-                m = re.search(r">\s*(\d+)", line)
-                if m:
-                    cfg["complexity_threshold"] = int(m.group(1))
+                    cfg["fail_severities"] = [
+                        s.strip().strip("\"'")
+                        for s in m.group(1).split(",")
+                        if s.strip()
+                    ]
+            if section == "warn_if":
+                if "new_duplication_pct" in line or "new_duplication_blocks" in line:
+                    cfg["warn_duplication"] = True
+                    m = re.search(r">\s*(\d+(?:\.\d+)?)", line)
+                    if m and "duplication_pct" in line:
+                        cfg["duplication_pct_threshold"] = float(m.group(1))
+                if "changed_file_coverage_pct" in line:
+                    cfg["warn_coverage"] = True
+                    m = re.search(r"<\s*(\d+(?:\.\d+)?)", line)
+                    if m:
+                        cfg["coverage_threshold"] = float(m.group(1))
+                if "complexity_increase" in line or "complexity" in line:
+                    cfg["warn_complexity"] = True
+                    m = re.search(r">\s*(\d+)", line)
+                    if m:
+                        cfg["complexity_threshold"] = int(m.group(1))
+
     env_dup = (os.environ.get("JSCPD_MAX_PCT_NEW_CODE") or "").strip()
     if env_dup:
         try:

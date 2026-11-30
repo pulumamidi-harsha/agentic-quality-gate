@@ -51,4 +51,18 @@ In VS Code: Terminal → Run Task… → `run-qg`.
 
 Skip the pre-push hook once with `git push --no-verify`. Skip the pull-request job with the label `skip-quality-gate` or `no-review`.
 
-Rules live in `config/quality-gate.yml` and `config/packages/default.yml`. Pin the workflow to a full commit SHA before production use.
+Rules live in `config/quality-gate.yml`, `config/profiles/`, and `config/packages/`. Pin the workflow to a full commit SHA before production use.
+
+### Profiles and language packages
+
+Copy [`examples/agentic-quality-gate.yml`](examples/agentic-quality-gate.yml) to your app root as `.agentic-quality-gate.yml`:
+
+| Field | Values |
+|:------|:-------|
+| `profile` | `advisory` (default), `strict-security` (soft_fail on secrets/errors), `legacy-tolerant` (looser smells) |
+| `package` | `default`, `java`, `csharp`, `kotlin`, `python`, `go` |
+| `mode` | optional override: `advisory` \| `soft_fail` \| `hard_fail` |
+
+Env without editing YAML: `AGENTIC_GATE_PROFILE`, `AGENTIC_GATE_PACKAGE`, `AGENTIC_GATE_MODE`.
+
+Local hotspot rules cover TypeScript, Python, Java, Kotlin, C#, Go, Terraform, and more under `config/packages/default/rules/`. Each run appends a metrics snapshot to `~/.cache/agentic-quality-gate/metrics/history.jsonl` (`python3 scripts/metrics/summarize-metrics.py` for a short trend).

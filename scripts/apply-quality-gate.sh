@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Merge findings → evaluate hub quality-gate.yml policy.
+# Merge findings → resolve policy (profile + app override) → evaluate → record metrics.
 # Exit code follows gate-result.exit_code (0 advisory; 1 soft/hard when blocking).
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -9,8 +9,17 @@ source "${SCRIPT_DIR}/common.sh"
 
 PIPELINE_DIR="${PIPELINE_DIR:-$(cd "${SCRIPT_DIR}/.." && pwd)}"
 GATE_FILE="${PIPELINE_DIR}/config/quality-gate.yml"
+PROFILES_DIR="${PIPELINE_DIR}/config/profiles"
+REPO_ROOT="${GITHUB_WORKSPACE:-${REPO_ROOT:-$(pwd)}}"
 
 bash "${METRICS_DIR}/merge-findings.sh"
+
+# Resolve profile + app .agentic-quality-gate.yml → gate-policy.json
+python3 "${METRICS_DIR}/resolve-policy.py" \
+  "${GATE_FILE}" \
+  "${PROFILES_DIR}" \
+  "${REPO_ROOT}" \
+  "${AGENTIC_TMP}/gate-policy.json"
 
 NEW_LINES=0
 if [[ -n "${AGENTIC_FORCE_NEW_LINES:-}" ]]; then
@@ -26,6 +35,11 @@ python3 "${METRICS_DIR}/evaluate-gate.py" \
   "${AGENTIC_TMP}/gate-result.json" \
   "${AGENTIC_TMP}/quality-gate.md" \
   "${NEW_LINES}"
+
+# Trends / history (Sonar-lite) — never fail the gate on metrics IO
+set +e
+python3 "${METRICS_DIR}/record-pr-metrics.py" "${AGENTIC_TMP}" "${REPO_ROOT}"
+set -e
 
 STATUS=$(jq -r '.status' "${AGENTIC_TMP}/gate-result.json")
 MODE=$(jq -r '.mode' "${AGENTIC_TMP}/gate-result.json")

@@ -1,4 +1,4 @@
-# Java / Kotlin-adjacent security hotspots (Sonar-parity).
+# Java security hotspots (Sonar-parity). Kotlin has its own rule file.
 rules:
   - id: agentic.java.security.runtime-exec
     message: >
@@ -24,6 +24,8 @@ rules:
     metadata:
       category: security
       cwe: ["CWE-95"]
+      agentic_fix: |
+        Prefer a typed API; never eval untrusted strings.
     pattern: $ENGINE.eval($CODE)
 
   - id: agentic.java.security.weak-hash
@@ -34,7 +36,57 @@ rules:
     metadata:
       category: security
       cwe: ["CWE-328"]
+      agentic_fix: |
+        Use SHA-256+ or a password KDF (bcrypt / scrypt / argon2).
     pattern-either:
       - pattern: MessageDigest.getInstance("MD5")
       - pattern: MessageDigest.getInstance("SHA-1")
       - pattern: MessageDigest.getInstance("SHA1")
+
+  - id: agentic.java.security.hardcoded-secret
+    message: >
+      Hardcoded credential-like value detected. Use env / secret manager.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-798"]
+      agentic_fix: |
+        Move secrets to environment variables or a vault; rotate if real.
+    patterns:
+      - pattern: |
+          $TYPE $KEY = "$VAL";
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key).*
+      - metavariable-regex:
+          metavariable: $VAL
+          regex: (?!change.?me|xxx|todo|placeholder|your[_-]?|example|dummy).{10,}
+
+  - id: agentic.java.security.sql-concat
+    message: >
+      SQL built with string concat is an injection hotspot. Use PreparedStatement.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-89"]
+      agentic_fix: |
+        Use PreparedStatement placeholders; never concatenate user input into SQL.
+    pattern-either:
+      - pattern: $CONN.prepareStatement("..." + $X)
+      - pattern: $CONN.createStatement().execute("..." + $X)
+      - pattern: $CONN.createStatement().executeQuery("..." + $X)
+
+  - id: agentic.java.security.objectinput-deserialize
+    message: >
+      ObjectInputStream on untrusted data enables deserialization RCE.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: ["CWE-502"]
+      agentic_fix: |
+        Prefer JSON; if deserialize, use an allow-list ObjectInputFilter.
+    pattern: new ObjectInputStream($IN)
+

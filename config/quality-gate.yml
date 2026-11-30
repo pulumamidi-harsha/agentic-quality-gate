@@ -1,11 +1,17 @@
 # Org quality gate — replaces SonarQube for this pipeline.
-# Policy (mode / fail_if / warn_if) lives here.
+# Policy (mode / fail_if / warn_if) lives here + config/profiles/*.yml.
 # What to scan lives in config/packages/<package>.yml (engines + Semgrep packs).
 #
-# Override mode without forking: AGENTIC_GATE_MODE=advisory|soft_fail|hard_fail
+# App override (repo root): .agentic-quality-gate.yml
+#   profile: advisory | strict-security | legacy-tolerant
+#   package: default | java | csharp | kotlin | python | go
+#   mode: advisory | soft_fail | hard_fail
+#
+# Env overrides (no fork): AGENTIC_GATE_MODE, AGENTIC_GATE_PROFILE, AGENTIC_GATE_PACKAGE
 
 version: 1
 package: default
+profile: advisory
 mode: advisory
 
 on_pull_request:

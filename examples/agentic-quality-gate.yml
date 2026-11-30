@@ -1,0 +1,15 @@
+# Copy to your application repo root as `.agentic-quality-gate.yml`
+#
+# Profiles (hub config/profiles/):
+#   advisory          — report only (org default)
+#   strict-security   — soft_fail on secrets / ERROR findings
+#   legacy-tolerant   — looser dup/complexity thresholds for brownfield
+#
+# Packages (hub config/packages/):
+#   default | java | csharp | kotlin | python | go
+#
+# Optional overrides (omit to inherit profile):
+#   mode: advisory | soft_fail | hard_fail
+
+profile: advisory
+package: default

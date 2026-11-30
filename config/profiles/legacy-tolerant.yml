@@ -1,0 +1,15 @@
+# Legacy / brownfield — still catch secrets; loosen smell thresholds.
+# Use while paying down debt; move to advisory then soft_fail.
+name: legacy-tolerant
+description: Secrets still fail the policy signal; duplication/complexity thresholds are looser.
+mode: advisory
+
+on_pull_request:
+  min_new_lines_for_coverage_dup: 40
+  fail_if:
+    - new_secrets: true
+    - new_findings_severity: [error]
+  warn_if:
+    - new_duplication_pct: "> 8"
+    - changed_file_coverage_pct: "< 60"
+    - complexity_increase: "> 25"

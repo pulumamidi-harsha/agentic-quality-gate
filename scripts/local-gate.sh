@@ -179,10 +179,21 @@ fi
 export AGENTIC_FORCE_NEW_LINES="$NEW_LINES"
 
 PKG_JSON="${AGENTIC_TMP}/quality-package.json"
+# Resolve profile + app override before loading the scan package
+# local-gate is invoked from the application repo cwd
+REPO_ROOT="$(pwd)"
+export REPO_ROOT
+python3 "${SCRIPT_DIR}/metrics/resolve-policy.py" \
+  "${PIPELINE_DIR}/config/quality-gate.yml" \
+  "${PIPELINE_DIR}/config/profiles" \
+  "${REPO_ROOT}" \
+  "${AGENTIC_TMP}/gate-policy.json"
+
 python3 "${SCRIPT_DIR}/metrics/load-package.py" \
   "${PIPELINE_DIR}/config/quality-gate.yml" \
   "${PIPELINE_DIR}/config/packages" \
-  "${PKG_JSON}"
+  "${PKG_JSON}" \
+  "${AGENTIC_TMP}/gate-policy.json"
 
 SEMGREP_ON=$(jq -r '.semgrep_enabled // true' "$PKG_JSON")
 DUP_ON=$(jq -r '.duplication // true' "$PKG_JSON")

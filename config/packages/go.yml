@@ -1,0 +1,31 @@
+# Go-focused package.
+name: go
+description: >
+  Go PR quality — Semgrep golang pack, local Go hotspots, duplication,
+  complexity, coverage.
+
+engines:
+  semgrep:
+    enabled: true
+    language_packs: true
+    always_packs:
+      - p/security-audit
+      - p/secrets
+      - p/owasp-top-ten
+      - p/github-actions
+    local_rules:
+      - config/packages/default/rules
+
+  duplication:
+    enabled: true
+    engine: jscpd
+    max_pct_new_code: 3
+
+  complexity:
+    enabled: true
+    engine: lizard
+    threshold: 15
+
+  coverage:
+    enabled: true
+    threshold_pct: 80
