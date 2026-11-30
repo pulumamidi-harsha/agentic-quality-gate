@@ -6,6 +6,11 @@ set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
 # shellcheck source=engine-health.sh
 source "$(cd "$(dirname "$0")" && pwd)/engine-health.sh"
+# shellcheck source=corp-ca.sh
+source "$(cd "$(dirname "$0")" && pwd)/corp-ca.sh"
+
+# Registry downloads (p/typescript, p/secrets, …) need corporate CA when present
+agentic_ensure_corp_ca
 
 RAW="${AGENTIC_TMP}/semgrep-raw.json"
 LANG_FILE="${AGENTIC_TMP}/metrics-languages.json"

@@ -13,6 +13,12 @@ source "${SCRIPT_DIR}/metrics/engine-health.sh"
 PIPELINE_DIR="${PIPELINE_DIR:-$(cd "${SCRIPT_DIR}/.." && pwd)}"
 PKG_JSON="${AGENTIC_TMP}/quality-package.json"
 
+# Persistent lizard venv (CI + local); Semgrep prefix is set by callers / workflow
+export AGENTIC_LIZARD_PREFIX="${AGENTIC_LIZARD_PREFIX:-${HOME}/.cache/agentic-quality-gate/lizard-prefix}"
+# shellcheck source=metrics/corp-ca.sh
+source "${SCRIPT_DIR}/metrics/corp-ca.sh"
+agentic_ensure_corp_ca
+
 agentic_log ""
 agentic_log "═══ Quality gate package (PR-scoped · multi-stack) ═══"
 

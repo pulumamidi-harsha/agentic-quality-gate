@@ -166,3 +166,6 @@ rules:
     pattern-either:
       - pattern: document.write($X)
       - pattern: document.writeln($X)
+      # Aliased receiver (e.g. function (doc) { doc.write(...) })
+      - pattern: $DOC.write($X)
+      - pattern: $DOC.writeln($X)

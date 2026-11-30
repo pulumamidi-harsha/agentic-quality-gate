@@ -8,6 +8,8 @@
 set -euo pipefail
 # shellcheck source=../common.sh
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
+# shellcheck source=corp-ca.sh
+source "$(cd "$(dirname "$0")" && pwd)/corp-ca.sh"
 
 SEMGREP_VERSION="${SEMGREP_VERSION:-1.97.0}"
 # Prefer persistent user cache (Cursor / local) — no admin, survives tmp cleans
@@ -15,10 +17,20 @@ SEMGREP_PREFIX="${AGENTIC_SEMGREP_PREFIX:-${AGENTIC_TMP}/semgrep-prefix}"
 SEMGREP_VENV="${SEMGREP_PREFIX}/venv"
 SEMGREP_ENV="${AGENTIC_TMP}/semgrep.env"
 
+# Netskope / corporate MITM → registry + pip need a combined CA bundle
+agentic_ensure_corp_ca
+
 write_env() {
   {
     echo "export PATH=\"${SEMGREP_VENV}/bin\${PATH:+:\$PATH}\""
     echo "export VIRTUAL_ENV=\"${SEMGREP_VENV}\""
+    # Persist CA for scan-semgrep.sh (sourced after install)
+    if [[ -n "${SSL_CERT_FILE:-}" && -f "${SSL_CERT_FILE}" ]]; then
+      echo "export SSL_CERT_FILE=\"${SSL_CERT_FILE}\""
+      echo "export REQUESTS_CA_BUNDLE=\"${REQUESTS_CA_BUNDLE:-${SSL_CERT_FILE}}\""
+      echo "export CURL_CA_BUNDLE=\"${CURL_CA_BUNDLE:-${SSL_CERT_FILE}}\""
+      echo "export NODE_EXTRA_CA_CERTS=\"${NODE_EXTRA_CA_CERTS:-${SSL_CERT_FILE}}\""
+    fi
   } > "$SEMGREP_ENV"
 }
 
