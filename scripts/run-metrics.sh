@@ -53,6 +53,13 @@ fi
 if [[ "$COV_ON" == "true" ]]; then
   export COVERAGE_THRESHOLD_PCT
   COVERAGE_THRESHOLD_PCT=$(jq -r '.coverage_threshold // 80' "$PKG_JSON")
+  # CI default is "report": the AI-review job already ran tests and published the artifact.
+  export AGENTIC_COVERAGE_RUN COVERAGE_EXCLUDE
+  AGENTIC_COVERAGE_RUN="${AGENTIC_COVERAGE_RUN:-$(jq -r '.coverage_run // "report"' "${AGENTIC_TMP}/gate-policy.json")}"
+  COVERAGE_EXCLUDE="${COVERAGE_EXCLUDE:-$(jq -r '(.coverage_exclude // []) | join(",")' "${AGENTIC_TMP}/gate-policy.json")}"
+  export AGENTIC_COVERAGE_COMMAND AGENTIC_COVERAGE_TIMEOUT
+  AGENTIC_COVERAGE_COMMAND="${AGENTIC_COVERAGE_COMMAND:-$(jq -r '.coverage_command // ""' "${AGENTIC_TMP}/gate-policy.json")}"
+  AGENTIC_COVERAGE_TIMEOUT="${AGENTIC_COVERAGE_TIMEOUT:-$(jq -r '.coverage_timeout // 900' "${AGENTIC_TMP}/gate-policy.json")}"
 fi
 if [[ "$DUP_ON" == "true" ]]; then
   export JSCPD_MAX_PCT_NEW_CODE

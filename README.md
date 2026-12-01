@@ -65,4 +65,27 @@ Copy [`examples/agentic-quality-gate.yml`](examples/agentic-quality-gate.yml) to
 
 Env without editing YAML: `AGENTIC_GATE_PROFILE`, `AGENTIC_GATE_PACKAGE`, `AGENTIC_GATE_MODE`.
 
+### Coverage on new code (no CI needed)
+
+Same model as Sonar: the gate does not measure coverage itself. It **imports a coverage report** from your test run and checks only the lines you changed (`git diff -U0`).
+
+`coverage on new code = covered new lines / coverable new lines` (comments and blank lines are not coverable). Default threshold is 80%. It warns in `advisory` mode and never blocks unless you change the mode.
+
+Reports read: lcov (`lcov.info`), Istanbul (`coverage-final.json`), Cobertura (`coverage.xml`), JaCoCo (`jacoco.xml`), Go (`coverage.out`).
+
+| You run | What happens |
+|:--------|:-------------|
+| `run-qg` | Reads an existing report (for example from `pnpm test:cov`). Warns when the report is older than your changes. |
+| `run-qg --coverage=auto` | Runs your tests with coverage only when the report is missing or stale. |
+| `run-qg --coverage` | Always runs your tests with coverage first. |
+| `run-qg --no-coverage` | Skips the coverage engine. |
+
+In Cursor, tell the agent `run-qg with coverage auto` (MCP argument `coverage: "auto"`).
+
+Test commands are detected from your repo: a `test:cov` / `test:coverage` script, else Jest or Vitest, `pytest --cov`, `go test -coverprofile`, Maven or Gradle with JaCoCo, `dotnet test` with coverlet. Set your own with `coverage_command:` in `.agentic-quality-gate.yml`. Dependencies must already be installed. The run is time-limited (`coverage_timeout`, default 900 seconds).
+
+Changed code files that appear in no report are flagged (untested or excluded from collection). Test files, `*.config.*`, `*.d.ts`, and migrations are ignored by default; add more with `coverage_exclude: ["src/generated/**"]`.
+
+CI is unchanged: the AI-review job publishes the `agentic-coverage` artifact and the gate reads it with the same engine.
+
 Local hotspot rules cover TypeScript, Python, Java, Kotlin, C#, Go, Terraform, and more under `config/packages/default/rules/`. Each run appends a metrics snapshot to `~/.cache/agentic-quality-gate/metrics/history.jsonl` (`python3 scripts/metrics/summarize-metrics.py` for a short trend).

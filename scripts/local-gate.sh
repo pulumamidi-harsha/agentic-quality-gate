@@ -30,9 +30,13 @@ usage() {
 agentic-quality-gate — local / IDE pre-PR checks
 
 Usage:
-  local-gate.sh [--base <ref>] [--staged] [--files <path>...] [--strict] [--json] [--help]
+  local-gate.sh [--base <ref>] [--staged] [--files <path>...] [--coverage[=auto|run]] [--no-coverage] [--strict] [--json] [--help]
 
 Options:
+  --coverage[=m] Coverage on new code: run your tests with coverage first.
+                 =run (default for bare --coverage) always, =auto only when the
+                 report is missing/stale. Without it, existing reports are read.
+  --no-coverage  Skip the coverage engine.
   --base <ref>   Diff base (default: main). Uses origin/<ref> when available.
   --staged       Only staged files (for pre-commit).
   --files ...    Explicit file list (skips git diff discovery).
@@ -49,6 +53,12 @@ while [[ $# -gt 0 ]]; do
     --strict) STRICT=true; shift ;;
     --staged) STAGED=true; shift ;;
     --json) JSON_OUT=true; shift ;;
+    --coverage) export AGENTIC_COVERAGE_RUN=run; shift ;;
+    --coverage=*)
+      export AGENTIC_COVERAGE_RUN="${1#--coverage=}"
+      shift
+      ;;
+    --no-coverage) export AGENTIC_COVERAGE_RUN=off; shift ;;
     --base)
       BASE_REF="${2:-}"
       [[ -n "$BASE_REF" ]] || { echo "error: --base requires a value" >&2; exit 2; }
@@ -178,6 +188,12 @@ elif git rev-parse --verify "origin/${BASE_REF}" >/dev/null 2>&1; then
 fi
 export AGENTIC_FORCE_NEW_LINES="$NEW_LINES"
 
+# Line-level "new code" map for coverage on new code
+LINES_ARGS=(--changed-files "$CHANGED" --base "$BASE_REF")
+[[ "$STAGED" == "true" ]] && LINES_ARGS+=(--staged)
+[[ ${#FILES[@]} -gt 0 ]] && LINES_ARGS+=(--all-lines)
+python3 "${SCRIPT_DIR}/metrics/changed-lines.py" "${AGENTIC_TMP}/pr-changed-lines.json" "${LINES_ARGS[@]}" || true
+
 PKG_JSON="${AGENTIC_TMP}/quality-package.json"
 # Resolve profile + app override before loading the scan package
 # local-gate is invoked from the application repo cwd
@@ -260,9 +276,25 @@ else
   record_engine "lizard" "skipped" "disabled in package"
 fi
 
-# Coverage is CI-only for local runs
-echo '[]' > "${AGENTIC_TMP}/coverage-findings.json"
-record_engine "coverage" "skipped" "local mode — coverage is CI-only"
+# Coverage on new code — same engine as CI. Reads existing reports by default;
+# --coverage / coverage_run: run|auto executes the repo's tests first.
+COV_ON=$(jq -r '.coverage // true' "$PKG_JSON")
+if [[ "$COV_ON" == "true" ]]; then
+  export COVERAGE_THRESHOLD_PCT
+  COVERAGE_THRESHOLD_PCT=$(jq -r '.coverage_threshold // 80' "$PKG_JSON")
+  export AGENTIC_COVERAGE_RUN
+  AGENTIC_COVERAGE_RUN="${AGENTIC_COVERAGE_RUN:-$(jq -r '.coverage_run // "report"' "${AGENTIC_TMP}/gate-policy.json")}"
+  export AGENTIC_COVERAGE_COMMAND
+  AGENTIC_COVERAGE_COMMAND="${AGENTIC_COVERAGE_COMMAND:-$(jq -r '.coverage_command // ""' "${AGENTIC_TMP}/gate-policy.json")}"
+  export AGENTIC_COVERAGE_TIMEOUT
+  AGENTIC_COVERAGE_TIMEOUT="${AGENTIC_COVERAGE_TIMEOUT:-$(jq -r '.coverage_timeout // 900' "${AGENTIC_TMP}/gate-policy.json")}"
+  export COVERAGE_EXCLUDE
+  COVERAGE_EXCLUDE="${COVERAGE_EXCLUDE:-$(jq -r '(.coverage_exclude // []) | join(",")' "${AGENTIC_TMP}/gate-policy.json")}"
+  run_engine coverage bash "${SCRIPT_DIR}/metrics/run-coverage-gate.sh" || ENGINE_FAIL=1
+else
+  echo '[]' > "${AGENTIC_TMP}/coverage-findings.json"
+  record_engine "coverage" "skipped" "disabled in package"
+fi
 
 set +e
 bash "${SCRIPT_DIR}/apply-quality-gate.sh"

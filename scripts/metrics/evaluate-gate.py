@@ -163,6 +163,14 @@ def evaluate(
         for f in in_diff
         if f.get("category") == "coverage" and f.get("severity") != "info"
     ]
+    cov_overall = next(
+        (f for f in findings if f.get("rule_id") == "new_code_coverage_overall"),
+        None,
+    )
+    cov_raw = (cov_overall or {}).get("raw") or {}
+    cov_unmeasured = [
+        f for f in cov_findings if f.get("rule_id") == "coverage_file_unmeasured"
+    ]
     # Missing coverage report is info — warn only when hard_fail wants evidence
     cov_missing = [
         f
@@ -209,11 +217,31 @@ def evaluate(
             warn_reasons.append(
                 f"{len(dup_findings)} duplication block(s) touching the PR"
             )
-        if cfg.get("warn_coverage") and cov_findings:
+        if cfg.get("warn_coverage") and cov_raw.get("under"):
+            stale = " (report older than changes)" if cov_raw.get("stale_report") else ""
             warn_reasons.append(
-                f"{len(cov_findings)} changed-file coverage finding(s) "
-                f"(threshold {cfg.get('coverage_threshold')}%)"
+                f"coverage on new code {cov_raw.get('pct')}% "
+                f"({cov_raw.get('covered')}/{cov_raw.get('coverable')} lines; "
+                f"required ≥ {cfg.get('coverage_threshold')}%){stale}"
             )
+            if cov_unmeasured:
+                warn_reasons.append(
+                    f"{len(cov_unmeasured)} changed file(s) missing from coverage report"
+                )
+        elif cfg.get("warn_coverage") and cov_unmeasured and not cov_raw:
+            warn_reasons.append(
+                f"{len(cov_unmeasured)} changed file(s) missing from coverage report"
+            )
+        elif cfg.get("warn_coverage") and cov_findings and not cov_raw.get("under"):
+            if cov_unmeasured:
+                warn_reasons.append(
+                    f"{len(cov_unmeasured)} changed file(s) missing from coverage report"
+                )
+            elif not cov_overall:
+                warn_reasons.append(
+                    f"{len(cov_findings)} changed-file coverage finding(s) "
+                    f"(threshold {cfg.get('coverage_threshold')}%)"
+                )
         elif cfg.get("warn_coverage") and cov_missing and mode == "hard_fail":
             warn_reasons.append(
                 "coverage report missing (required for hard_fail on large PRs)"
@@ -299,6 +327,8 @@ def evaluate(
                 "duplication_pct"
             ),
             "coverage": len(cov_findings),
+            "coverage_pct": cov_raw.get("pct"),
+            "coverage_unmeasured_files": len(cov_unmeasured),
             "complexity": len(complexity),
         },
         "fail_reasons": fail_reasons,
@@ -376,15 +406,31 @@ def _condition_lines(result: Dict[str, Any], findings: List[Dict[str, Any]]) -> 
             f.get("rule_id") == "coverage_report_missing" for f in findings
         )
         if missing:
-            out.append(
-                "- ⚠️ Coverage on new code: **no report** "
-                "(required ≥ **80%** when tests emit lcov/cobertura/istanbul)"
-            )
+            pass  # shown under Metrics (not a failed condition)
         else:
-            out.append(
-                f"- ⚠️ Coverage findings on changed files: **{c.get('coverage', 0)}** "
-                f"(required ≥ **80%**)"
+            ov = next(
+                (f for f in findings if f.get("rule_id") == "new_code_coverage_overall"),
+                None,
             )
+            raw = (ov or {}).get("raw") or {}
+            if raw.get("under"):
+                stale = " — report older than your changes" if raw.get("stale_report") else ""
+                out.append(
+                    f"- ⚠️ Coverage on New Code **{raw.get('pct')}%** "
+                    f"({raw.get('covered')}/{raw.get('coverable')} lines; "
+                    f"required ≥ **{raw.get('threshold', 80):.0f}%**){stale}"
+                )
+            n_un = c.get("coverage_unmeasured_files", 0)
+            if n_un:
+                out.append(
+                    f"- ⚠️ **{n_un}** changed file(s) not in the coverage report "
+                    f"(untested or excluded from collection)"
+                )
+            if not raw.get("under") and not n_un:
+                out.append(
+                    f"- ⚠️ Coverage findings on changed files: **{c.get('coverage', 0)}** "
+                    f"(required ≥ **80%**)"
+                )
     # Fall back to gate reasons if nothing structured matched
     if not out:
         for r in result.get("fail_reasons") or []:
@@ -425,7 +471,38 @@ def render_md(result: Dict[str, Any], findings: List[Dict[str, Any]]) -> str:
         lines.append("_All quality-gate conditions passed for this PR._")
         lines.append("")
 
+    metrics = _metric_lines(findings)
+    if metrics:
+        lines.append("#### Metrics")
+        lines.append("")
+        lines.extend(metrics)
+        lines.append("")
+
     return "\n".join(lines) + "\n"
+
+
+def _metric_lines(findings: List[Dict[str, Any]]) -> List[str]:
+    """Always-visible coverage-on-new-code status (even when the gate passes)."""
+    ov = next(
+        (f for f in findings if f.get("rule_id") == "new_code_coverage_overall"), None
+    )
+    if ov:
+        raw = ov.get("raw") or {}
+        if raw.get("under"):
+            return []  # already listed under conditions
+        stale = " — ⚠️ report older than your changes" if raw.get("stale_report") else ""
+        return [
+            f"- ✅ Coverage on New Code **{raw.get('pct')}%** "
+            f"({raw.get('covered')}/{raw.get('coverable')} lines; "
+            f"required ≥ **{raw.get('threshold', 80):.0f}%**){stale}"
+        ]
+    if any(f.get("rule_id") == "coverage_report_missing" for f in findings):
+        return [
+            "- ℹ️ Coverage on New Code **not measured** — no coverage report found. "
+            "Re-run with coverage (`local-gate.sh --coverage`, or `coverage: auto` in run-qg), "
+            "or run your tests with lcov/Cobertura/JaCoCo output first."
+        ]
+    return []
 
 
 def main() -> int:

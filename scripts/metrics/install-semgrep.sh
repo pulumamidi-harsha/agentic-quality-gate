@@ -22,8 +22,10 @@ agentic_ensure_corp_ca
 
 write_env() {
   {
-    echo "export PATH=\"${SEMGREP_VENV}/bin\${PATH:+:\$PATH}\""
-    echo "export VIRTUAL_ENV=\"${SEMGREP_VENV}\""
+    if [[ "${1:-}" != "ca-only" ]]; then
+      echo "export PATH=\"${SEMGREP_VENV}/bin\${PATH:+:\$PATH}\""
+      echo "export VIRTUAL_ENV=\"${SEMGREP_VENV}\""
+    fi
     # Persist CA for scan-semgrep.sh (sourced after install)
     if [[ -n "${SSL_CERT_FILE:-}" && -f "${SSL_CERT_FILE}" ]]; then
       echo "export SSL_CERT_FILE=\"${SSL_CERT_FILE}\""
@@ -50,6 +52,8 @@ semgrep_ok() {
 }
 
 if semgrep_ok; then
+  # A system-wide semgrep on PATH has no env file yet — write CA-only env.
+  [[ -f "$SEMGREP_ENV" ]] || write_env ca-only
   # shellcheck disable=SC1090
   source "$SEMGREP_ENV"
   agentic_log "  Semgrep present: $(semgrep --version 2>/dev/null | head -1)"

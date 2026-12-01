@@ -22,11 +22,13 @@ mcp = FastMCP(
         "Call run_quality_gate repeatedly until the reply starts with "
         "'# Quality gate'. Between calls, show the user the ## Live log "
         "lines so they see activity (like a build). Explain final findings "
-        "with What / Why / How to fix. Coverage is CI-only."
+        "with What / Why / How to fix. Coverage on new code reads existing "
+        "reports by default; pass coverage='auto' to run the repo's tests first."
     ),
 )
 
-JOB_TIMEOUT_SEC = 600
+# Scans take minutes; running the repo's tests for coverage can take longer.
+JOB_TIMEOUT_SEC = 1800
 POLL_WAIT_SEC = 3  # short chunks so Agent can show logs in chat more often
 MAX_LOG_CHUNK = 40
 
@@ -53,13 +55,23 @@ def _cache_dir() -> Path:
     return base
 
 
-def _job_key(workspace: Path, base: str, staged: bool, files: Optional[list[str]]) -> str:
+COVERAGE_MODES = {"", "report", "auto", "run", "off"}
+
+
+def _job_key(
+    workspace: Path,
+    base: str,
+    staged: bool,
+    files: Optional[list[str]],
+    coverage: str = "",
+) -> str:
     raw = json.dumps(
         {
             "workspace": str(workspace),
             "base": base,
             "staged": staged,
             "files": files or [],
+            "coverage": coverage,
         },
         sort_keys=True,
     )
@@ -241,13 +253,14 @@ def _start_job(
     base: str,
     staged: bool,
     files: Optional[list[str]],
+    coverage: str = "",
 ) -> Path:
     hub = _hub_root()
     script = hub / "scripts" / "local-gate.sh"
     if not script.is_file():
         raise FileNotFoundError(f"missing {script}")
 
-    key = _job_key(workspace, base, staged, files)
+    key = _job_key(workspace, base, staged, files, coverage)
     job = _job_dir(key)
     tmp = _cache_dir() / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
@@ -258,6 +271,8 @@ def _start_job(
     gate_args = [str(script), "--base", base, "--json"]
     if staged:
         gate_args.append("--staged")
+    if coverage:
+        gate_args.append(f"--coverage={coverage}" if coverage != "off" else "--no-coverage")
     if files:
         gate_args.append("--files")
         gate_args.extend(files)
@@ -450,6 +465,7 @@ def run_quality_gate(
     base: str = "main",
     staged: bool = False,
     files: Optional[list[str]] = None,
+    coverage: str = "",
     ctx: Optional[Context] = None,
 ) -> str:
     """Run the quality gate with live progress (pre-PR).
@@ -462,21 +478,28 @@ def run_quality_gate(
       activity (like npm install) — do not stay silent.
 
     Scans changed files vs base with Semgrep, duplication %, complexity.
-    Coverage is CI-only.
+    Coverage on New Code (Sonar-style): reads existing lcov/Istanbul/Cobertura/
+    JaCoCo/Go reports for the changed lines. Set coverage="auto" to run the
+    repo's tests with coverage only when the report is missing/stale,
+    coverage="run" to always run them, coverage="off" to skip.
 
     Args:
         workspace_path: Absolute path to the application git repo root.
         base: Git base branch/ref (default main).
         staged: If true, only staged files.
         files: Optional explicit file paths relative to workspace.
+        coverage: "", "report", "auto", "run" or "off" (see above).
     """
     checked = _validate_workspace(workspace_path)
     if isinstance(checked, str):
         return checked
     workspace = checked
     base = base or "main"
+    coverage = (coverage or "").strip().lower()
+    if coverage not in COVERAGE_MODES:
+        return f"Error: coverage must be one of report|auto|run|off (got {coverage!r})"
 
-    key = _job_key(workspace, base, bool(staged), files)
+    key = _job_key(workspace, base, bool(staged), files, coverage)
     job = _job_dir(key)
     meta = _read_meta(job)
     status = meta.get("status")
@@ -489,7 +512,13 @@ def run_quality_gate(
         # If a stale "running" with dead pid, treat as new
         try:
             _emit(ctx, f"Starting quality gate on {workspace}…", 0)
-            _start_job(workspace, base=base, staged=bool(staged), files=files)
+            _start_job(
+                workspace,
+                base=base,
+                staged=bool(staged),
+                files=files,
+                coverage=coverage,
+            )
         except Exception as exc:  # noqa: BLE001
             return f"Error starting quality gate: {exc}"
         # Small settle so first logs appear

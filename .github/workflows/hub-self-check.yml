@@ -50,10 +50,16 @@ jobs:
             scripts/metrics/normalize-jscpd.py \
             scripts/metrics/normalize-lizard.py \
             scripts/metrics/normalize-coverage.py \
+            scripts/metrics/coverage_lib.py \
+            scripts/metrics/changed-lines.py \
+            scripts/metrics/run-coverage-tests.py \
             scripts/metrics/evaluate-gate.py \
             scripts/metrics/load-package.py \
             scripts/metrics/print-local-report.py
           echo "OK py_compile"
+
+      - name: Coverage on new code unit tests
+        run: python3 -m unittest discover -s tests -v
 
       - name: Bash syntax check (metrics + entrypoints)
         run: |

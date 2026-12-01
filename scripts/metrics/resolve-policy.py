@@ -46,6 +46,26 @@ def parse_gate_like(text: str) -> Dict[str, Any]:
         if re.match(r"^package:\s*", line):
             cfg["package"] = line.split(":", 1)[1].strip().strip("\"'")
             continue
+        m_cov = re.match(r"^coverage_(run|command|timeout):\s*(.*)$", line)
+        if m_cov:
+            val = m_cov.group(2).strip().strip("\"'")
+            if m_cov.group(1) == "timeout":
+                try:
+                    cfg["coverage_timeout"] = int(val)
+                except ValueError:
+                    pass
+            elif m_cov.group(1) == "run":
+                if val in {"report", "auto", "run", "off"}:
+                    cfg["coverage_run"] = val
+            else:
+                cfg["coverage_command"] = val
+            continue
+        m_exc = re.match(r"^coverage_exclude:\s*\[([^\]]*)\]", line)
+        if m_exc:
+            cfg["coverage_exclude"] = [
+                s.strip().strip("\"'") for s in m_exc.group(1).split(",") if s.strip()
+            ]
+            continue
         if "min_new_lines_for_coverage_dup:" in stripped:
             try:
                 cfg["min_new_lines_for_coverage_dup"] = int(
@@ -107,6 +127,10 @@ def defaults() -> Dict[str, Any]:
         "duplication_pct_threshold": 3.0,
         "warn_coverage": True,
         "coverage_threshold": 80.0,
+        "coverage_run": "report",
+        "coverage_command": "",
+        "coverage_exclude": [],
+        "coverage_timeout": 900,
         "complexity_threshold": 15,
         "warn_complexity": True,
     }
@@ -169,6 +193,10 @@ def resolve(
     env_pkg = (os.environ.get("AGENTIC_GATE_PACKAGE") or "").strip()
     if env_pkg:
         cfg["package"] = env_pkg
+
+    env_cov = (os.environ.get("AGENTIC_COVERAGE_RUN") or "").strip()
+    if env_cov in {"report", "auto", "run", "off"}:
+        cfg["coverage_run"] = env_cov
 
     cfg["sources"] = sources
     return cfg

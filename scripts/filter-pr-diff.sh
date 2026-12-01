@@ -24,6 +24,10 @@ fi
 sed -i.bak '/^$/d' "$OUT" 2>/dev/null || sed -i '' '/^$/d' "$OUT" 2>/dev/null || true
 rm -f "${OUT}.bak" 2>/dev/null || true
 
+# Line-level "new code" map (coverage on new code)
+python3 "$(dirname "$0")/metrics/changed-lines.py" "${AGENTIC_TMP}/pr-changed-lines.json" \
+  --changed-files "$OUT" --base "$BASE_REF" || true
+
 COUNT=$(wc -l < "$OUT" | tr -d ' ')
 agentic_log "  PR changed files: ${COUNT} → ${OUT}"
 write_github_output "changed_file_count" "$COUNT"

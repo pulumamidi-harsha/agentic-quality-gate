@@ -11,5 +11,14 @@
 # Optional overrides (omit to inherit profile):
 #   mode: advisory | soft_fail | hard_fail
 
+# Coverage on new code (reads lcov / Cobertura / JaCoCo / Istanbul / Go reports):
+#   coverage_run: report   # default: read existing reports only
+#                 auto     # run tests when report is missing/stale
+#                 run      # always run tests with coverage first
+#                 off      # skip
+#   coverage_command: "pnpm test:cov"      # optional; auto-detected otherwise
+#   coverage_exclude: ["src/generated/**"]
+#   coverage_timeout: 900
+
 profile: advisory
 package: default
