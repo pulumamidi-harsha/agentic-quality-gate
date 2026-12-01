@@ -95,7 +95,7 @@ Coverage on new code only looks at the lines you changed. It runs your tests whe
 |:--------|:--------|:-----------|
 | `Coverage on new code: 85.0% (17/20 lines)` | Your new lines are covered | Nothing |
 | `cannot run tests with coverage: dependencies not installed` | Your test tools are missing | Run your install (`pnpm install`, `pip install -e .`) and run `run-qg` again |
-| `cannot run tests with coverage: no coverage script` | The gate found no test command | Add a `test:cov` script, or add `coverage_command: "<your command>"` to `.agentic-quality-gate.yml` |
+| `cannot run tests with coverage: no known test runner` | The gate found no test command it recognises | Add a `test:cov` script, or add `coverage_command: "<your command>"` to `.agentic-quality-gate.yml` |
 | `Coverage on new code 40.0%` under Warnings | Under 80% (default) | Add tests for the uncovered lines listed in the output. It is a warning, not a block |
 | `not measured — run-qg could not produce a report` | The gate could not get a coverage report | Fix the message above, then run `run-qg` again |
 
