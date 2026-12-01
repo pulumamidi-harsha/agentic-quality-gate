@@ -30,6 +30,11 @@ PRUNE_DIRS = {
     ".idea",
     "site-packages",
     ".agentic-quality-gate",
+    ".next",
+    ".nuxt",
+    ".terraform",
+    ".pnpm-store",
+    ".cache",
 }
 MAX_WALK_DEPTH = 7
 MAX_REPORT_BYTES = 200 * 1024 * 1024

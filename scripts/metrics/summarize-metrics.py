@@ -42,7 +42,8 @@ def main() -> int:
             f"  {r.get('repo_name')} status={r.get('status')} "
             f"profile={r.get('profile')} mode={r.get('mode')} "
             f"secrets={f.get('secrets', 0)} security={f.get('security', 0)} "
-            f"complexity={f.get('complexity', 0)} dup={f.get('duplication', 0)}"
+            f"complexity={f.get('complexity', 0)} dup={f.get('duplication', 0)} "
+            f"new_code_cov={r.get('new_code_coverage_pct', 'n/a')}"
         )
     return 0
 

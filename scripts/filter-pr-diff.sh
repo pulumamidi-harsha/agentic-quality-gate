@@ -6,6 +6,12 @@ source "$(dirname "$0")/common.sh"
 OUT="${AGENTIC_TMP}/pr-changed-files.txt"
 mkdir -p "$AGENTIC_TMP"
 
+# Smoke tests / callers can supply their own list and skip git discovery.
+if [[ "${AGENTIC_SKIP_PR_DIFF:-}" == "1" && -f "$OUT" ]]; then
+  agentic_log "  PR changed files: using provided list ($(wc -l < "$OUT" | tr -d ' '))"
+  exit 0
+fi
+
 BASE_REF="${GITHUB_BASE_REF:-main}"
 # Ensure base ref exists (PR checkouts often lack origin/<base> until fetched).
 if ! git rev-parse --verify "origin/${BASE_REF}" >/dev/null 2>&1; then

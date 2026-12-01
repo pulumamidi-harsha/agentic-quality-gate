@@ -18,6 +18,8 @@ export LIZARD_COMPLEXITY_THRESHOLD="${LIZARD_COMPLEXITY_THRESHOLD:-15}"
 # Keep smoke non-blocking; force non-tiny PR so coverage/dup gates apply
 export AGENTIC_GATE_MODE="${AGENTIC_GATE_MODE:-advisory}"
 export AGENTIC_FORCE_NEW_LINES="${AGENTIC_FORCE_NEW_LINES:-100}"
+# Use the fake PR file list below instead of git discovery
+export AGENTIC_SKIP_PR_DIFF=1
 
 # Prefer user-site CLIs after pip --user
 USER_BIN="$(python3 -c 'import site; print(site.USER_BASE + "/bin")' 2>/dev/null || true)"

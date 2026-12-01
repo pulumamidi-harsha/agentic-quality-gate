@@ -76,6 +76,7 @@ def main() -> int:
         "status": gate.get("status"),
         "blocking": gate.get("blocking"),
         "findings": summarize_findings(findings),
+        "new_code_coverage_pct": (gate.get("counts") or {}).get("coverage_pct"),
     }
 
     with history.open("a", encoding="utf-8") as fh:

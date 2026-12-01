@@ -28,7 +28,7 @@ CODE_EXT = {
 # Files that are not meaningfully unit-testable / are test code themselves.
 DEFAULT_EXCLUDE = [
     "*.spec.*", "*.test.*", "*.e2e-spec.*", "*_test.go", "*Test.java", "*Tests.java",
-    "*Test.kt", "*Tests.cs", "test_*.py", "*_test.py", "conftest.py", "*.d.ts",
+    "*Test.kt", "*Tests.cs", "test_*.py", "*_test.py", "conftest.py", "__init__.py", "*/__init__.py", "*.d.ts",
     "*.config.*", "*.stories.*", "*.mock.*", "*.generated.*", "*_pb2.py",
     "*/test/*", "*/tests/*", "*/__tests__/*", "*/__mocks__/*", "*/fixtures/*",
     "*/migrations/*", "test/*", "tests/*",
