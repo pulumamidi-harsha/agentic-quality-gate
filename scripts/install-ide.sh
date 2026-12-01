@@ -190,7 +190,8 @@ if [[ -n "$APP_ROOT" && -d "$APP_ROOT/.git" ]]; then
     echo "  Cursor skill → ${APP_ROOT}/.cursor/skills/quality-gate/SKILL.md"
   fi
 
-  # pre-push hook — runs gate before every push (mandatory locally)
+  # pre-push hook — blocks only real failures; warnings print but never block;
+  # reads existing coverage reports (never runs the test suite on push)
   HOOK_DIR="${APP_ROOT}/.git/hooks"
   HOOK="${HOOK_DIR}/pre-push"
   mkdir -p "$HOOK_DIR"
@@ -207,14 +208,14 @@ RUN_QG="\${HUB}/scripts/run-qg.sh"
 GATE="\${HUB}/scripts/local-gate.sh"
 if [[ -f "\$RUN_QG" ]]; then
   echo "═══ agentic-quality-gate (pre-push) ═══"
-  exec bash "\$RUN_QG" --base "\${AGENTIC_GATE_BASE:-main}" --strict
+  exec bash "\$RUN_QG" --base "\${AGENTIC_GATE_BASE:-main}" --block-on-fail --coverage=report
 fi
 if [[ ! -f "\$GATE" ]]; then
   echo "agentic-quality-gate: missing \$GATE — re-run install-app.sh" >&2
   exit 1
 fi
 echo "═══ agentic-quality-gate (pre-push) ═══"
-exec bash "\$GATE" --base "\${AGENTIC_GATE_BASE:-main}" --strict
+exec bash "\$GATE" --base "\${AGENTIC_GATE_BASE:-main}" --block-on-fail --coverage=report
 HOOK
   chmod +x "$HOOK"
   echo "  git pre-push hook → ${HOOK}"

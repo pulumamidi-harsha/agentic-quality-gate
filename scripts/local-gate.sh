@@ -20,6 +20,7 @@ source "${SCRIPT_DIR}/common.sh"
 source "${SCRIPT_DIR}/metrics/engine-health.sh"
 
 STRICT=false
+BLOCK_ON_FAIL=false
 STAGED=false
 JSON_OUT=false
 BASE_REF="${GITHUB_BASE_REF:-main}"
@@ -30,13 +31,16 @@ usage() {
 agentic-quality-gate — local / IDE pre-PR checks
 
 Usage:
-  local-gate.sh [--base <ref>] [--staged] [--files <path>...] [--coverage[=auto|run]] [--no-coverage] [--strict] [--json] [--help]
+  local-gate.sh [--base <ref>] [--staged] [--files <path>...] [--coverage[=auto|run]] [--no-coverage] [--strict | --block-on-fail] [--json] [--help]
 
 Options:
   --coverage[=m] Force a test run for coverage. Default (no flag) is auto:
                  run tests only when the report is missing or older than your
                  changes. =run always runs them. =report only reads a report.
   --no-coverage  Skip the coverage engine.
+  --strict       Exit 1 on any warning or failure (CI-style).
+  --block-on-fail Exit 1 only on real failures (secrets, errors, broken scanners).
+                 Warnings are printed but do not block. Used by the pre-push hook.
   --base <ref>   Diff base (default: main). Uses origin/<ref> when available.
   --staged       Only staged files (for pre-commit).
   --files ...    Explicit file list (skips git diff discovery).
@@ -51,6 +55,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --strict) STRICT=true; shift ;;
+    --block-on-fail) BLOCK_ON_FAIL=true; shift ;;
     --staged) STAGED=true; shift ;;
     --json) JSON_OUT=true; shift ;;
     --coverage) export AGENTIC_COVERAGE_RUN=run; shift ;;
@@ -185,6 +190,9 @@ if [[ "$STAGED" == "true" ]]; then
   NEW_LINES=$(git diff --cached --numstat 2>/dev/null | awk '{ add+=$1 } END { print add+0 }' || echo 0)
 elif git rev-parse --verify "origin/${BASE_REF}" >/dev/null 2>&1; then
   NEW_LINES=$(git diff --numstat "origin/${BASE_REF}" 2>/dev/null | awk '{ add+=$1 } END { print add+0 }' || echo 0)
+elif git rev-parse --verify "${BASE_REF}" >/dev/null 2>&1; then
+  # No origin remote (new clone, fork, local-only repo): use the local base branch
+  NEW_LINES=$(git diff --numstat "$BASE_REF" 2>/dev/null | awk '{ add+=$1 } END { print add+0 }' || echo 0)
 fi
 export AGENTIC_FORCE_NEW_LINES="$NEW_LINES"
 
@@ -336,13 +344,19 @@ python3 "${SCRIPT_DIR}/metrics/print-local-report.py" "${REPORT_ARGS[@]}"
 
 STATUS=$(jq -r '.status // "n/a"' "${AGENTIC_TMP}/gate-result.json" 2>/dev/null || echo n/a)
 
+if engines_failed || [[ "$ENGINE_FAIL" -ne 0 ]]; then
+  [[ "$STRICT" == "true" || "$BLOCK_ON_FAIL" == "true" ]] && exit 1
+fi
 if [[ "$STRICT" == "true" ]]; then
-  if engines_failed || [[ "$ENGINE_FAIL" -ne 0 ]]; then
-    exit 1
-  fi
   if [[ "$STATUS" == "fail" || "$STATUS" == "warn" ]]; then
     exit 1
   fi
+  exit 0
+fi
+if [[ "$BLOCK_ON_FAIL" == "true" ]]; then
+  # Pre-push default: only real failures block. Warnings (coverage, duplication,
+  # complexity) are printed above but never stop the push.
+  [[ "$STATUS" == "fail" ]] && exit 1
   exit 0
 fi
 

@@ -71,8 +71,13 @@ if [[ -f "${REPORT_DIR}/jscpd-report.json" ]]; then
   cp "${REPORT_DIR}/jscpd-report.json" "$RAW"
 elif [[ -f "jscpd-report.json" ]]; then
   mv jscpd-report.json "$RAW"
+elif [[ "$RC" -eq 0 ]]; then
+  # jscpd 4.x exits 0 and writes no JSON when a small change has no clones.
+  # That is a clean result, not a broken scanner — record zero duplicates.
+  agentic_log "  jscpd: no clones found in changed files (clean)"
+  echo '{"duplicates":[]}' > "$RAW"
 else
-  agentic_log "  ✗ jscpd produced no JSON (exit ${RC}) — failing job"
+  agentic_log "  ✗ jscpd failed (exit ${RC}) — failing job"
   write_tooling_finding "jscpd" "produced no JSON report (exit ${RC})" "$OUT"
   record_engine "jscpd" "failed" "no JSON report (exit ${RC})"
   exit 1
