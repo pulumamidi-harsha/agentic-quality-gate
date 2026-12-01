@@ -127,7 +127,7 @@ def defaults() -> Dict[str, Any]:
         "duplication_pct_threshold": 3.0,
         "warn_coverage": True,
         "coverage_threshold": 80.0,
-        "coverage_run": "report",
+        "coverage_run": "auto",
         "coverage_command": "",
         "coverage_exclude": [],
         "coverage_timeout": 900,

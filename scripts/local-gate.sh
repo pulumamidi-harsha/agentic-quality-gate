@@ -33,9 +33,9 @@ Usage:
   local-gate.sh [--base <ref>] [--staged] [--files <path>...] [--coverage[=auto|run]] [--no-coverage] [--strict] [--json] [--help]
 
 Options:
-  --coverage[=m] Coverage on new code: run your tests with coverage first.
-                 =run (default for bare --coverage) always, =auto only when the
-                 report is missing/stale. Without it, existing reports are read.
+  --coverage[=m] Force a test run for coverage. Default (no flag) is auto:
+                 run tests only when the report is missing or older than your
+                 changes. =run always runs them. =report only reads a report.
   --no-coverage  Skip the coverage engine.
   --base <ref>   Diff base (default: main). Uses origin/<ref> when available.
   --staged       Only staged files (for pre-commit).
@@ -283,7 +283,7 @@ if [[ "$COV_ON" == "true" ]]; then
   export COVERAGE_THRESHOLD_PCT
   COVERAGE_THRESHOLD_PCT=$(jq -r '.coverage_threshold // 80' "$PKG_JSON")
   export AGENTIC_COVERAGE_RUN
-  AGENTIC_COVERAGE_RUN="${AGENTIC_COVERAGE_RUN:-$(jq -r '.coverage_run // "report"' "${AGENTIC_TMP}/gate-policy.json")}"
+  AGENTIC_COVERAGE_RUN="${AGENTIC_COVERAGE_RUN:-$(jq -r '.coverage_run // "auto"' "${AGENTIC_TMP}/gate-policy.json")}"
   export AGENTIC_COVERAGE_COMMAND
   AGENTIC_COVERAGE_COMMAND="${AGENTIC_COVERAGE_COMMAND:-$(jq -r '.coverage_command // ""' "${AGENTIC_TMP}/gate-policy.json")}"
   export AGENTIC_COVERAGE_TIMEOUT

@@ -82,11 +82,10 @@ def finding(
 
 
 MISSING_HINT = (
-    "Produce a coverage report from your unit tests (e.g. `pnpm test:cov`, "
-    "`pytest --cov --cov-report=xml`, `go test -coverprofile=coverage.out ./...`, "
-    "JaCoCo/Cobertura XML) or re-run the gate with coverage enabled "
-    "(`local-gate.sh --coverage` / run_quality_gate run_coverage=true). "
-    "In CI the AI-review job publishes the `agentic-coverage` artifact."
+    "`run-qg` runs your unit tests when it can (test:cov, Jest, pytest-cov, "
+    "JaCoCo, Go cover). Install dependencies first, or set `coverage_command` "
+    "in .agentic-quality-gate.yml. In CI the AI-review job publishes the "
+    "`agentic-coverage` artifact."
 )
 
 

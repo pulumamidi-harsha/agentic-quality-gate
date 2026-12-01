@@ -149,7 +149,7 @@ class PolicyTests(unittest.TestCase):
         self.assertNotIn("coverage_run", policy.parse_gate_like("coverage_run: sometimes\n"))
 
     def test_defaults_are_read_only(self):
-        self.assertEqual(policy.defaults()["coverage_run"], "report")
+        self.assertEqual(policy.defaults()["coverage_run"], "auto")
 
 
 if __name__ == "__main__":

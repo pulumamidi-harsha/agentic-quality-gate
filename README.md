@@ -73,14 +73,16 @@ Same model as Sonar: the gate does not measure coverage itself. It **imports a c
 
 Reports read: lcov (`lcov.info`), Istanbul (`coverage-final.json`), Cobertura (`coverage.xml`), JaCoCo (`jacoco.xml`), Go (`coverage.out`).
 
+`run-qg` does this by itself. When a coverage report is missing or older than your changes, it runs your unit tests with coverage, then checks the lines you changed. A fresh report is reused, so a second run is fast.
+
 | You run | What happens |
 |:--------|:-------------|
-| `run-qg` | Reads an existing report (for example from `pnpm test:cov`). Warns when the report is older than your changes. |
-| `run-qg --coverage=auto` | Runs your tests with coverage only when the report is missing or stale. |
+| `run-qg` | Coverage included. Runs tests only when the report is missing or stale. |
 | `run-qg --coverage` | Always runs your tests with coverage first. |
+| `run-qg --coverage=report` | Only reads a report that already exists. Does not run tests. |
 | `run-qg --no-coverage` | Skips the coverage engine. |
 
-In Cursor, tell the agent `run-qg with coverage auto` (MCP argument `coverage: "auto"`).
+In Cursor, `run-qg` is enough. The agent does not pass an extra coverage flag.
 
 Test commands are detected from your repo: a `test:cov` / `test:coverage` script, else Jest or Vitest, `pytest --cov`, `go test -coverprofile`, Maven or Gradle with JaCoCo, `dotnet test` with coverlet. Set your own with `coverage_command:` in `.agentic-quality-gate.yml`. Dependencies must already be installed. The run is time-limited (`coverage_timeout`, default 900 seconds).
 

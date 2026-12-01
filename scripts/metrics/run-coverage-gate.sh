@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Coverage on New Code: import existing reports (default) or run tests first.
 #
-# AGENTIC_COVERAGE_RUN:
-#   report (default) read existing lcov/Istanbul/Cobertura/JaCoCo/Go reports only
+# AGENTIC_COVERAGE_RUN (default auto — one command does coverage):
 #   auto             run the repo's tests when no report exists or it is stale
 #   run              always run the repo's tests with coverage first
+#   report           read existing lcov/Istanbul/Cobertura/JaCoCo/Go reports only
 #   off              skip the engine
 set -euo pipefail
 # shellcheck source=../common.sh
@@ -17,7 +17,7 @@ OUT="${AGENTIC_TMP}/coverage-findings.json"
 CHANGED="${AGENTIC_TMP}/pr-changed-files.txt"
 LINES="${AGENTIC_TMP}/pr-changed-lines.json"
 THRESHOLD="${COVERAGE_THRESHOLD_PCT:-80}"
-MODE="${AGENTIC_COVERAGE_RUN:-report}"
+MODE="${AGENTIC_COVERAGE_RUN:-auto}"
 
 mkdir -p "$AGENTIC_TMP"
 echo '[]' > "$OUT"

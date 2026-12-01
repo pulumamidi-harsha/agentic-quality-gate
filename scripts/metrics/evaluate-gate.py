@@ -498,9 +498,9 @@ def _metric_lines(findings: List[Dict[str, Any]]) -> List[str]:
         ]
     if any(f.get("rule_id") == "coverage_report_missing" for f in findings):
         return [
-            "- ℹ️ Coverage on New Code **not measured** — no coverage report found. "
-            "Re-run with coverage (`local-gate.sh --coverage`, or `coverage: auto` in run-qg), "
-            "or run your tests with lcov/Cobertura/JaCoCo output first."
+            "- ℹ️ Coverage on New Code **not measured** — `run-qg` could not produce a report. "
+            "Install dependencies and make sure the repo has a coverage script "
+            "(`test:cov`, Jest, pytest-cov, JaCoCo, or `coverage_command`)."
         ]
     return []
 

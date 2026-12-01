@@ -22,8 +22,8 @@ mcp = FastMCP(
         "Call run_quality_gate repeatedly until the reply starts with "
         "'# Quality gate'. Between calls, show the user the ## Live log "
         "lines so they see activity (like a build). Explain final findings "
-        "with What / Why / How to fix. Coverage on new code reads existing "
-        "reports by default; pass coverage='auto' to run the repo's tests first."
+        "with What / Why / How to fix. run_quality_gate includes coverage on "
+        "new code; do not pass a coverage argument unless the user asks to skip it."
     ),
 )
 
@@ -478,10 +478,9 @@ def run_quality_gate(
       activity (like npm install) — do not stay silent.
 
     Scans changed files vs base with Semgrep, duplication %, complexity.
-    Coverage on New Code (Sonar-style): reads existing lcov/Istanbul/Cobertura/
-    JaCoCo/Go reports for the changed lines. Set coverage="auto" to run the
-    repo's tests with coverage only when the report is missing/stale,
-    coverage="run" to always run them, coverage="off" to skip.
+    Coverage on New Code is included. The gate runs the repo's tests when the
+    report is missing or older than the changes. Pass coverage="off" only when
+    the user asks to skip it, coverage="run" to always re-run tests.
 
     Args:
         workspace_path: Absolute path to the application git repo root.

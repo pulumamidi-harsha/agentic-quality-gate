@@ -12,7 +12,7 @@
 #   mode: advisory | soft_fail | hard_fail
 
 # Coverage on new code (reads lcov / Cobertura / JaCoCo / Istanbul / Go reports):
-#   coverage_run: report   # default: read existing reports only
+#   coverage_run: auto     # default: run tests when the report is missing or stale
 #                 auto     # run tests when report is missing/stale
 #                 run      # always run tests with coverage first
 #                 off      # skip
