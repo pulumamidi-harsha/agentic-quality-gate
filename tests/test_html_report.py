@@ -7,10 +7,12 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("render_report", ROOT / "scripts" / "metrics" / "render-report.py")
@@ -228,6 +230,51 @@ class RenderTests(ReportCase):
         res = rr.parse_lizard(self.tmp / "lizard-raw.csv")
         self.assertEqual(res["max"], 21)
         self.assertEqual(res["top"][0]["function"], "shippingCost")
+
+
+class OpenInBrowserTests(ReportCase):
+    def make_report(self) -> Path:
+        report = self.root / "latest.html"
+        report.write_text("<html></html>", encoding="utf-8")
+        return report
+
+    def test_macos_opens_with_the_default_browser_app_not_the_editor(self):
+        report = self.make_report()
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with mock.patch.object(rr.sys, "platform", "darwin"), mock.patch.object(
+            rr, "macos_default_browser_app", return_value="/Applications/Google Chrome.app"
+        ), mock.patch.object(rr.subprocess, "run", side_effect=fake_run), mock.patch.object(
+            rr.webbrowser, "open"
+        ) as wb:
+            self.assertTrue(rr.open_in_default_browser(report))
+        self.assertEqual(calls, [["open", "-a", "/Applications/Google Chrome.app", str(report.resolve())]])
+        wb.assert_not_called()
+
+    def test_falls_back_to_webbrowser_when_no_default_app_is_found(self):
+        report = self.make_report()
+        with mock.patch.object(rr.sys, "platform", "darwin"), mock.patch.object(
+            rr, "macos_default_browser_app", return_value=None
+        ), mock.patch.object(rr.webbrowser, "open", return_value=True) as wb:
+            self.assertTrue(rr.open_in_default_browser(report))
+        wb.assert_called_once_with(report.resolve().as_uri())
+
+    def test_other_platforms_use_webbrowser(self):
+        report = self.make_report()
+        with mock.patch.object(rr.sys, "platform", "linux"), mock.patch.object(
+            rr.webbrowser, "open", return_value=True
+        ) as wb:
+            self.assertTrue(rr.open_in_default_browser(report))
+        wb.assert_called_once()
+
+    def test_missing_report_is_not_opened(self):
+        with mock.patch.object(rr.webbrowser, "open") as wb:
+            self.assertFalse(rr.open_in_default_browser(self.root / "nope.html"))
+        wb.assert_not_called()
 
 
 if __name__ == "__main__":

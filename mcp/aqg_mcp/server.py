@@ -25,7 +25,7 @@ mcp = FastMCP(
         "lines so they see activity (like a build). Explain final findings "
         "with What / Why / How to fix. run_quality_gate includes coverage on "
         "new code; do not pass a coverage argument unless the user asks to skip it. "
-        "The final report has an '## HTML report' link; always show it to the user."
+        "The final report has an '## HTML report' section; the server already opens the report in the user's default browser, so tell them it opened."
     ),
 )
 
@@ -182,7 +182,31 @@ def _report_uri(workspace: str) -> Optional[str]:
     return uri if path.is_file() else None
 
 
-def _format_for_agent(result: dict[str, Any], workspace: str) -> str:
+def _open_report(workspace: str) -> bool:
+    """Open the HTML report in the user's default browser (this server runs on their machine).
+
+    A file:// link clicked in a chat opens in the editor, so the OS opens the file instead.
+    Set AGENTIC_OPEN_REPORT=0 to turn this off.
+    """
+    if (os.environ.get("AGENTIC_OPEN_REPORT") or "").strip().lower() in {"0", "false", "off"}:
+        return False
+    if os.environ.get("CI") or os.environ.get("SSH_CONNECTION"):
+        return False
+    try:
+        script = _hub_root() / "scripts" / "metrics" / "render-report.py"
+        out = subprocess.run(
+            [sys.executable, str(script), "--repo-root", workspace, "--open-existing"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and "could not open" not in out.stderr
+
+
+def _format_for_agent(result: dict[str, Any], workspace: str, opened: bool = False) -> str:
     status = result.get("status", "n/a")
     lines = [
         f"# Quality gate — `{status}`",
@@ -193,12 +217,22 @@ def _format_for_agent(result: dict[str, Any], workspace: str) -> str:
     ]
     report = _report_uri(workspace)
     if report:
+        if opened:
+            how = (
+                "The report was just opened in the user's default web browser. Tell them so. "
+                f"The link below opens in the editor; to reopen it in the browser they can run "
+                f"`run-qg --open-last` in a terminal. [Report file]({report})"
+            )
+        else:
+            how = (
+                "The report could not be opened automatically. Tell the user to run "
+                f"`run-qg --open-last` in a terminal to open it in their browser. [Report file]({report})"
+            )
         lines.extend(
             [
                 "## HTML report",
-                f"[Open the full report in a browser]({report}) — every issue with code, "
-                "coverage, complexity, duplication and history. It is stored outside the "
-                "repo, so it is never committed. Always give the user this link.",
+                "Every issue with code, coverage, complexity, duplication and history, stored "
+                "outside the repo so it is never committed. " + how,
                 "",
             ]
         )
@@ -450,7 +484,7 @@ def _poll_job(
                 return "Error: quality gate timed out (10 minutes)."
             # Final report MUST start with "# Quality gate" (Agent stop signal)
             tail = new_lines[-15:] or all_lines[-15:]
-            final = _format_for_agent(result, workspace)
+            final = _format_for_agent(result, workspace, opened=_open_report(workspace))
             if tail:
                 final = (
                     final

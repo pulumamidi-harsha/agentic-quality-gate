@@ -113,7 +113,7 @@ Use this in any terminal, with no IDE needed.
    5. **Coverage** checks that your new lines are covered by tests. If there is no fresh coverage report, it runs your tests first.
    6. Prints a verdict: `✅ pass`, `⚠️ warn` or `❌ fail`, with the findings and their file and line.
 
-   7. Writes the HTML report and prints its link as the last line: `📄 HTML report: file:///...`. Cmd-click it in your terminal, or run `run-qg --open`.
+   7. Writes the HTML report and **opens it in your default browser** (Chrome, Edge, Safari, whichever you set as default). It also prints the link as the last line. A file link clicked inside Cursor opens in the editor, so use `run-qg --open-last` to reopen the report in the browser.
 
    The first run can take a few minutes, because it installs Semgrep and its rule packs. Later runs reuse the cache in `~/.cache/agentic-quality-gate` and are faster. Results are also written to `/tmp/agentic-review/` (for example `quality-gate.md`).
 
@@ -134,8 +134,9 @@ Use this in any terminal, with no IDE needed.
    | `run-qg --coverage` | Always runs your tests with coverage first |
    | `run-qg --coverage=report` | Reads an existing coverage report and does not run tests |
    | `run-qg --no-coverage` | Skips coverage (use when your tests need a database or services) |
-   | `run-qg --open` | Opens the HTML report in your browser when the run finishes |
-   | `run-qg --open-last` | Opens the report from the last run without scanning again |
+   | `run-qg --open-last` | Opens the report from the last run in your default browser, without scanning again |
+   | `run-qg --no-open` | Does not open the browser (the link is still printed) |
+   | `run-qg --open` | Always opens the browser, even where it normally stays closed (for example with `--strict`) |
    | `run-qg --no-report` | Does not write the HTML report |
    | `run-qg --strict` | Exits with code 1 on any warning or failure (for scripts) |
    | `run-qg --block-on-fail` | Exits with code 1 only on a real failure (this is what the push hook uses) |
@@ -185,7 +186,7 @@ What happens when you type it:
 | 2 | The tool starts the scan and returns progress with a live log |
 | 3 | The agent shows you the live log and calls the tool again, until the reply starts with `# Quality gate` |
 | 4 | The agent gives you the final report and explains each finding: what it is, why it matters, and how to fix it |
-| 5 | The agent gives you a link to the HTML report. Click it to open the full report in your browser |
+| 5 | The report opens in your default browser by itself, and the agent tells you it did |
 
 You do not need any coverage option. Coverage is included by default, and it runs your tests when the report is missing or old.
 
@@ -229,7 +230,7 @@ Requirements: VS Code 1.99 or newer, the GitHub Copilot Chat extension, and MCP 
    Run the quality gate on this repo with the run_quality_gate tool from agentic-quality-gate. Call it again until the result starts with "# Quality gate", show me the live log each time, then explain each finding and how to fix it.
    ```
 
-What happens: Copilot calls the `run_quality_gate` tool, shows the progress and live log, calls it again until the final report (`# Quality gate`), then explains the findings and gives you a link to the HTML report. It is the same result as `run-qg` in the terminal, including coverage.
+What happens: Copilot calls the `run_quality_gate` tool, shows the progress and live log, calls it again until the final report (`# Quality gate`), then explains the findings. The HTML report opens in your default browser by itself. It is the same result as `run-qg` in the terminal, including coverage.
 
 Notes for Copilot:
 
@@ -256,9 +257,11 @@ It is never inside your repo, so it cannot be committed and does not appear in `
 
 | From | How |
 |:-----|:----|
-| Command line | Cmd-click the `📄 HTML report: file:///...` link printed at the end of `run-qg`. Or run `run-qg --open` to open it automatically, or `run-qg --open-last` to open the last report without scanning again |
-| Cursor chat | Click the report link in the agent's final answer |
-| Copilot chat | Click the report link in Copilot's final answer |
+| Command line | It opens in your default browser when `run-qg` finishes. To open the last report again without scanning, run `run-qg --open-last` |
+| Cursor chat | It opens in your default browser when the gate finishes. The agent also shows the file link, but a link clicked in the chat opens in the editor, so use `run-qg --open-last` in a terminal to reopen it in the browser |
+| Copilot chat | Same as Cursor chat |
+
+The browser is your operating system's default web browser. It does not open in CI, over SSH, with `--json`, with `--strict`, or in the pre-push hook. There you only get the link.
 
 **What is on the page:**
 
@@ -278,7 +281,7 @@ It is never inside your repo, so it cannot be committed and does not appear in `
 - The report is one file with no network calls. Nothing is uploaded and nothing loads from the internet.
 - For secrets, the report shows the finding and location but hides the code line, so a secret is not copied into a second file.
 - The report contains your code snippets and file paths. Treat it like source code: do not attach it to tickets or chats outside the team.
-- To skip it, use `run-qg --no-report` or set `AGENTIC_REPORT=off`. To delete all reports, remove `~/.cache/agentic-quality-gate/reports`. To store them somewhere else, set `AGENTIC_REPORT_DIR`.
+- To stop the browser from opening, use `run-qg --no-open` or set `AGENTIC_OPEN_REPORT=0`. To skip writing the report, use `run-qg --no-report` or set `AGENTIC_REPORT=off`. To delete all reports, remove `~/.cache/agentic-quality-gate/reports`. To store them somewhere else, set `AGENTIC_REPORT_DIR`.
 
 ---
 

@@ -577,6 +577,52 @@ def write_report(html: str, out_dir: Path, status: str, now: Optional[float] = N
     return latest
 
 
+_MACOS_BROWSER_JXA = (
+    'ObjC.import("AppKit");'
+    'var u=$.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("https://example.com"));'
+    'u ? ObjC.unwrap(u.path) : ""'
+)
+
+
+def macos_default_browser_app() -> Optional[str]:
+    """Path of the app macOS uses for https links (the user's default browser)."""
+    try:
+        out = subprocess.run(
+            ["osascript", "-l", "JavaScript", "-e", _MACOS_BROWSER_JXA],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    app = out.stdout.strip()
+    return app if out.returncode == 0 and app.endswith(".app") and Path(app).exists() else None
+
+
+def open_in_default_browser(report: Path) -> bool:
+    """Open the report in the user's default web browser (never in an editor).
+
+    A file:// link clicked inside Cursor or VS Code opens in the editor, so the
+    operating system is asked to open the file with the default browser app.
+    """
+    target = report.resolve()
+    if not target.is_file():
+        return False
+    if sys.platform == "darwin":
+        app = macos_default_browser_app()
+        if app:
+            try:
+                if subprocess.run(["open", "-a", app, str(target)], timeout=15, check=False).returncode == 0:
+                    return True
+            except (OSError, subprocess.SubprocessError):
+                pass
+    try:
+        return bool(webbrowser.open(target.as_uri()))
+    except webbrowser.Error:
+        return False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--tmp", help="AGENTIC_TMP directory with gate artifacts")
@@ -604,7 +650,8 @@ def main() -> int:
             print("error: no report yet for this repo. Run run-qg first.", file=sys.stderr)
             return 1
         print(latest.as_uri())
-        webbrowser.open(latest.as_uri())
+        if not open_in_default_browser(latest):
+            print("warning: could not open a browser. Open the link above manually.", file=sys.stderr)
         return 0
     if not args.tmp:
         print("error: --tmp is required to render a report", file=sys.stderr)
@@ -628,8 +675,8 @@ def main() -> int:
     html = render_html(template_path.read_text(encoding="utf-8"), data)
     written = write_report(html, out_dir, str(data["gate"]["status"]))
     print(written.as_uri())
-    if args.open:
-        webbrowser.open(written.as_uri())
+    if args.open and not open_in_default_browser(written):
+        print("warning: could not open a browser. Open the link above manually.", file=sys.stderr)
     return 0
 
 

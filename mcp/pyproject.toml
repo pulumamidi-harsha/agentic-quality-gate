@@ -1,6 +1,6 @@
 [project]
 name = "aqg-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "Cursor MCP server for agentic-quality-gate (pre-PR Sonar-replacement checks)"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -43,9 +43,11 @@ then restart the IDE — do not fall back to other install paths.
 
 - While running: paste each ## Live log chunk (like a build log). Do not stay silent.
 - When finished: summarize Failed conditions first (status, hotspots, duplication %, complexity, coverage on new code).
-- Always give the user the `## HTML report` link from the final reply. It opens the
-  full report (every issue with code, coverage, history) in a browser and is stored
-  outside the repo, so it is never committed.
+- The final reply has an `## HTML report` section. The server has already opened the
+  full report (every issue with code, coverage, history) in the user's default
+  browser: tell them so. It is stored outside the repo, so it is never committed.
+  If it says the report could not be opened, tell the user to run `run-qg --open-last`.
+  A file link clicked in chat opens in the editor, so do not send them to click it.
 - For each important finding: **What** / **Why** / **How to fix** (use remediation).
 - Do not dump huge tables.
 - Remind: GitHub **PR Quality Gate** remains the merge authority; this is early feedback.

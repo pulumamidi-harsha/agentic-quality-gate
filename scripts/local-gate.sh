@@ -25,9 +25,13 @@ BLOCK_ON_FAIL=false
 STAGED=false
 JSON_OUT=false
 NO_REPORT=false
-OPEN_REPORT=false
+# auto = open the report in the default browser when a person runs this in a terminal
+OPEN_REPORT=auto
 OPEN_LAST=false
-[[ "${AGENTIC_OPEN_REPORT:-}" == "1" || "${AGENTIC_OPEN_REPORT:-}" == "true" ]] && OPEN_REPORT=true
+case "${AGENTIC_OPEN_REPORT:-}" in
+  1|true|on) OPEN_REPORT=true ;;
+  0|false|off) OPEN_REPORT=false ;;
+esac
 [[ "${AGENTIC_REPORT:-}" == "off" ]] && NO_REPORT=true
 BASE_REF="${GITHUB_BASE_REF:-main}"
 FILES=()
@@ -52,9 +56,13 @@ Options:
   --files ...    Explicit file list (skips git diff discovery).
   --strict       Exit 1 when gate status is warn/fail or a scanner fails.
   --json         Machine-readable JSON report on stdout.
-  --open         Open the HTML report in your browser when the run finishes.
+  --open         Always open the HTML report in your default browser at the end.
+  --no-open      Never open the browser (the link is still printed).
   --open-last    Open the HTML report from the last run (no new scan) and exit.
   --no-report    Do not write the HTML report.
+                 By default the report opens in your default browser when you run
+                 this in a terminal (not in CI, over SSH, with --json, --strict or
+                 --block-on-fail). Env: AGENTIC_OPEN_REPORT=0 turns it off.
   --help         Show this help.
 
 HTML report: every run writes one self-contained file outside your repo
@@ -72,6 +80,7 @@ while [[ $# -gt 0 ]]; do
     --staged) STAGED=true; shift ;;
     --json) JSON_OUT=true; shift ;;
     --open) OPEN_REPORT=true; shift ;;
+    --no-open) OPEN_REPORT=false; shift ;;
     --open-last) OPEN_LAST=true; shift ;;
     --no-report) NO_REPORT=true; shift ;;
     --coverage) export AGENTIC_COVERAGE_RUN=run; shift ;;
@@ -362,17 +371,39 @@ if [[ "$JSON_OUT" == "true" ]]; then
 fi
 python3 "${SCRIPT_DIR}/metrics/print-local-report.py" "${REPORT_ARGS[@]}"
 
+should_open_report() {
+  [[ "$JSON_OUT" == "true" ]] && return 1
+  case "$OPEN_REPORT" in
+    true) return 0 ;;
+    false) return 1 ;;
+  esac
+  # auto: only for a person at an interactive terminal on their own machine
+  [[ -t 1 ]] || return 1
+  [[ -n "${CI:-}${GITHUB_ACTIONS:-}${SSH_CONNECTION:-}" ]] && return 1
+  [[ "$STRICT" == "true" || "$BLOCK_ON_FAIL" == "true" ]] && return 1
+  return 0
+}
+
 # Browser report (Sonar-style view). Written outside the repo; never fails the gate.
+REPORT_OPENED=false
 if [[ "$NO_REPORT" != "true" ]]; then
   HTML_ARGS=(--tmp "$AGENTIC_TMP" --repo-root "$REPO_ROOT" --base "$BASE_REF" --hub "$PIPELINE_DIR")
   [[ "$STAGED" == "true" ]] && HTML_ARGS+=(--staged)
   [[ ${#FILES[@]} -gt 0 ]] && HTML_ARGS+=(--files-mode)
-  [[ "$OPEN_REPORT" == "true" && "$JSON_OUT" != "true" ]] && HTML_ARGS+=(--open)
+  if should_open_report; then
+    HTML_ARGS+=(--open)
+    REPORT_OPENED=true
+  fi
   REPORT_URI="$(python3 "${SCRIPT_DIR}/metrics/render-report.py" "${HTML_ARGS[@]}" 2>"${AGENTIC_TMP}/report-stderr.txt" || true)"
   if [[ -n "$REPORT_URI" && "$JSON_OUT" != "true" ]]; then
     echo ""
     echo "📄 HTML report: ${REPORT_URI}"
-    echo "   Open it in a browser (Cmd-click the link). It is stored outside your repo, so it is never committed."
+    if [[ "$REPORT_OPENED" == "true" ]]; then
+      echo "   Opened in your default browser. Reopen any time with: run-qg --open-last"
+    else
+      echo "   Open it with: run-qg --open-last   (a file link opens in the editor; this opens your browser)"
+    fi
+    echo "   It is stored outside your repo, so it is never committed."
   fi
 fi
 
