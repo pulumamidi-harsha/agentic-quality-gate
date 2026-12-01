@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import unquote, urlparse
 
 from mcp.server.fastmcp import Context, FastMCP
 
@@ -23,7 +24,8 @@ mcp = FastMCP(
         "'# Quality gate'. Between calls, show the user the ## Live log "
         "lines so they see activity (like a build). Explain final findings "
         "with What / Why / How to fix. run_quality_gate includes coverage on "
-        "new code; do not pass a coverage argument unless the user asks to skip it."
+        "new code; do not pass a coverage argument unless the user asks to skip it. "
+        "The final report has an '## HTML report' link; always show it to the user."
     ),
 )
 
@@ -160,6 +162,26 @@ def _load_result(tmp: Path, exit_code: int, log_tail: str) -> dict[str, Any]:
     }
 
 
+def _report_uri(workspace: str) -> Optional[str]:
+    """file:// URI of the HTML report for this repo, if the gate wrote one."""
+    try:
+        script = _hub_root() / "scripts" / "metrics" / "render-report.py"
+        out = subprocess.run(
+            [sys.executable, str(script), "--repo-root", workspace, "--print-uri"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+    uri = out.stdout.strip()
+    if out.returncode != 0 or not uri.startswith("file://"):
+        return None
+    path = Path(unquote(urlparse(uri).path))
+    return uri if path.is_file() else None
+
+
 def _format_for_agent(result: dict[str, Any], workspace: str) -> str:
     status = result.get("status", "n/a")
     lines = [
@@ -168,6 +190,19 @@ def _format_for_agent(result: dict[str, Any], workspace: str) -> str:
         "",
         result.get("summary_md") or "_No summary._",
         "",
+    ]
+    report = _report_uri(workspace)
+    if report:
+        lines.extend(
+            [
+                "## HTML report",
+                f"[Open the full report in a browser]({report}) — every issue with code, "
+                "coverage, complexity, duplication and history. It is stored outside the "
+                "repo, so it is never committed. Always give the user this link.",
+                "",
+            ]
+        )
+    lines += [
         "## Findings (explain each with What / Why / How to fix)",
     ]
     findings = result.get("findings") or []

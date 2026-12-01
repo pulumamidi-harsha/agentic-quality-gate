@@ -42,13 +42,15 @@ then restart the IDE — do not fall back to other install paths.
 ## How to respond
 
 - While running: paste each ## Live log chunk (like a build log). Do not stay silent.
-- When finished: summarize Failed conditions first (status, hotspots, duplication %, complexity).
+- When finished: summarize Failed conditions first (status, hotspots, duplication %, complexity, coverage on new code).
+- Always give the user the `## HTML report` link from the final reply. It opens the
+  full report (every issue with code, coverage, history) in a browser and is stored
+  outside the repo, so it is never committed.
 - For each important finding: **What** / **Why** / **How to fix** (use remediation).
 - Do not dump huge tables.
 - Remind: GitHub **PR Quality Gate** remains the merge authority; this is early feedback.
 
 ## Out of scope here
 
-- Coverage (CI-only until lcov is wired)
 - AI PR review (`agentic-review` hub)
 - DAST / Burp

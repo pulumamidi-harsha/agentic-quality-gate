@@ -29,6 +29,8 @@ There are three ways to run the same checks on your change. Do **Step 0 once**, 
 
 All three run the same engines: Semgrep (security hotspots and secrets), jscpd (duplication on new code), Lizard (complexity), and coverage on new code. They compare your change to `main`. Nothing is uploaded from your repo.
 
+Every run also writes an **HTML report** you open in a browser, like the SonarQube page ([details below](#the-html-report-see-everything-in-your-browser)). It is stored outside your repo, so it never shows up in `git status`.
+
 ### Step 0 (once per repo): install
 
 Before you start, check these:
@@ -111,6 +113,8 @@ Use this in any terminal, with no IDE needed.
    5. **Coverage** checks that your new lines are covered by tests. If there is no fresh coverage report, it runs your tests first.
    6. Prints a verdict: `✅ pass`, `⚠️ warn` or `❌ fail`, with the findings and their file and line.
 
+   7. Writes the HTML report and prints its link as the last line: `📄 HTML report: file:///...`. Cmd-click it in your terminal, or run `run-qg --open`.
+
    The first run can take a few minutes, because it installs Semgrep and its rule packs. Later runs reuse the cache in `~/.cache/agentic-quality-gate` and are faster. Results are also written to `/tmp/agentic-review/` (for example `quality-gate.md`).
 
 3. Read the verdict:
@@ -130,6 +134,9 @@ Use this in any terminal, with no IDE needed.
    | `run-qg --coverage` | Always runs your tests with coverage first |
    | `run-qg --coverage=report` | Reads an existing coverage report and does not run tests |
    | `run-qg --no-coverage` | Skips coverage (use when your tests need a database or services) |
+   | `run-qg --open` | Opens the HTML report in your browser when the run finishes |
+   | `run-qg --open-last` | Opens the report from the last run without scanning again |
+   | `run-qg --no-report` | Does not write the HTML report |
    | `run-qg --strict` | Exits with code 1 on any warning or failure (for scripts) |
    | `run-qg --block-on-fail` | Exits with code 1 only on a real failure (this is what the push hook uses) |
 
@@ -178,6 +185,7 @@ What happens when you type it:
 | 2 | The tool starts the scan and returns progress with a live log |
 | 3 | The agent shows you the live log and calls the tool again, until the reply starts with `# Quality gate` |
 | 4 | The agent gives you the final report and explains each finding: what it is, why it matters, and how to fix it |
+| 5 | The agent gives you a link to the HTML report. Click it to open the full report in your browser |
 
 You do not need any coverage option. Coverage is included by default, and it runs your tests when the report is missing or old.
 
@@ -221,7 +229,7 @@ Requirements: VS Code 1.99 or newer, the GitHub Copilot Chat extension, and MCP 
    Run the quality gate on this repo with the run_quality_gate tool from agentic-quality-gate. Call it again until the result starts with "# Quality gate", show me the live log each time, then explain each finding and how to fix it.
    ```
 
-What happens: Copilot calls the `run_quality_gate` tool, shows the progress and live log, calls it again until the final report (`# Quality gate`), then explains the findings. It is the same result as `run-qg` in the terminal, including coverage.
+What happens: Copilot calls the `run_quality_gate` tool, shows the progress and live log, calls it again until the final report (`# Quality gate`), then explains the findings and gives you a link to the HTML report. It is the same result as `run-qg` in the terminal, including coverage.
 
 Notes for Copilot:
 
@@ -232,10 +240,53 @@ Notes for Copilot:
 
 ---
 
+### The HTML report: see everything in your browser
+
+The terminal and the chat show a summary. The HTML report shows everything on one page, like the SonarQube project page.
+
+**Where it is.** One file per repo, outside your repo:
+
+```text
+~/.cache/agentic-quality-gate/reports/<repo>-<id>/latest.html
+```
+
+It is never inside your repo, so it cannot be committed and does not appear in `git status`. Each run overwrites `latest.html` with the new results (the last 10 runs are kept in `history/` next to it). Keep the tab open, run again, and refresh.
+
+**How to open it:**
+
+| From | How |
+|:-----|:----|
+| Command line | Cmd-click the `📄 HTML report: file:///...` link printed at the end of `run-qg`. Or run `run-qg --open` to open it automatically, or `run-qg --open-last` to open the last report without scanning again |
+| Cursor chat | Click the report link in the agent's final answer |
+| Copilot chat | Click the report link in Copilot's final answer |
+
+**What is on the page:**
+
+| Section | What it shows |
+|:--------|:--------------|
+| Verdict | Pass, warnings or fail, with the reasons, and how many new lines were checked |
+| Gate conditions | Security hotspots, secrets, errors, coverage on new code, duplication, complexity and scanner health, each against its limit |
+| Issues | Every finding with what it is, why it matters, how to fix it, and the code around it. Filter by severity, category or text, and copy findings as a fix prompt to paste into Cursor or Copilot |
+| Changed files | New lines, issues and coverage per file. Select a file to see only its issues |
+| Coverage | The lines your tests do not run, which report was used, and whether tests ran |
+| Complexity and duplication | The most complex changed functions and the duplicated blocks |
+| Scanners | Which scanners ran, failed or were skipped |
+| History | The last runs on this machine, so you can see if you are improving |
+
+**Privacy and safety:**
+
+- The report is one file with no network calls. Nothing is uploaded and nothing loads from the internet.
+- For secrets, the report shows the finding and location but hides the code line, so a secret is not copied into a second file.
+- The report contains your code snippets and file paths. Treat it like source code: do not attach it to tickets or chats outside the team.
+- To skip it, use `run-qg --no-report` or set `AGENTIC_REPORT=off`. To delete all reports, remove `~/.cache/agentic-quality-gate/reports`. To store them somewhere else, set `AGENTIC_REPORT_DIR`.
+
+---
+
 ### What to send back after testing
 
 - Repo name and language (TypeScript, Python, Java, …)
 - Which way you used: command line, Cursor chat, or Copilot chat
+- A screenshot of the HTML report if it looked wrong or was hard to read (remove code you cannot share)
 - The final line (`pass`, `warn` or `fail`)
 - The coverage line, or the message if it could not run
 - Anything that surprised you, and the last 20 lines of the output if it failed

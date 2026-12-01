@@ -55,7 +55,8 @@ jobs:
             scripts/metrics/run-coverage-tests.py \
             scripts/metrics/evaluate-gate.py \
             scripts/metrics/load-package.py \
-            scripts/metrics/print-local-report.py
+            scripts/metrics/print-local-report.py \
+            scripts/metrics/render-report.py
           echo "OK py_compile"
 
       - name: Coverage on new code unit tests

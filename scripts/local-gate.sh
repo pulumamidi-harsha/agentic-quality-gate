@@ -9,7 +9,8 @@
 #   /path/to/agentic-quality-gate/scripts/local-gate.sh --json
 #
 # Advisory by default (exit 0). Use --strict to exit 1 on gate fail / scanner fail.
-# Coverage is skipped locally (CI-only). No GitHub API calls.
+# Coverage on new code is included (see --coverage / --no-coverage). No GitHub API calls.
+# Every run also writes a self-contained HTML report outside the repo (see --open).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -23,6 +24,11 @@ STRICT=false
 BLOCK_ON_FAIL=false
 STAGED=false
 JSON_OUT=false
+NO_REPORT=false
+OPEN_REPORT=false
+OPEN_LAST=false
+[[ "${AGENTIC_OPEN_REPORT:-}" == "1" || "${AGENTIC_OPEN_REPORT:-}" == "true" ]] && OPEN_REPORT=true
+[[ "${AGENTIC_REPORT:-}" == "off" ]] && NO_REPORT=true
 BASE_REF="${GITHUB_BASE_REF:-main}"
 FILES=()
 
@@ -46,7 +52,14 @@ Options:
   --files ...    Explicit file list (skips git diff discovery).
   --strict       Exit 1 when gate status is warn/fail or a scanner fails.
   --json         Machine-readable JSON report on stdout.
+  --open         Open the HTML report in your browser when the run finishes.
+  --open-last    Open the HTML report from the last run (no new scan) and exit.
+  --no-report    Do not write the HTML report.
   --help         Show this help.
+
+HTML report: every run writes one self-contained file outside your repo
+(~/.cache/agentic-quality-gate/reports/<repo>-<id>/latest.html) so it is never
+committed. The path is printed at the end; refresh the tab after each run.
 
 Run from the application repository root (or any subdirectory of a git work tree).
 EOF
@@ -58,6 +71,9 @@ while [[ $# -gt 0 ]]; do
     --block-on-fail) BLOCK_ON_FAIL=true; shift ;;
     --staged) STAGED=true; shift ;;
     --json) JSON_OUT=true; shift ;;
+    --open) OPEN_REPORT=true; shift ;;
+    --open-last) OPEN_LAST=true; shift ;;
+    --no-report) NO_REPORT=true; shift ;;
     --coverage) export AGENTIC_COVERAGE_RUN=run; shift ;;
     --coverage=*)
       export AGENTIC_COVERAGE_RUN="${1#--coverage=}"
@@ -92,6 +108,10 @@ if ! git rev-parse --show-toplevel >/dev/null 2>&1; then
 fi
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
+
+if [[ "$OPEN_LAST" == "true" ]]; then
+  exec python3 "${SCRIPT_DIR}/metrics/render-report.py" --repo-root "$REPO_ROOT" --open-existing
+fi
 
 export PIPELINE_DIR
 export GITHUB_BASE_REF="$BASE_REF"
@@ -341,6 +361,20 @@ if [[ "$JSON_OUT" == "true" ]]; then
   REPORT_ARGS+=(--json)
 fi
 python3 "${SCRIPT_DIR}/metrics/print-local-report.py" "${REPORT_ARGS[@]}"
+
+# Browser report (Sonar-style view). Written outside the repo; never fails the gate.
+if [[ "$NO_REPORT" != "true" ]]; then
+  HTML_ARGS=(--tmp "$AGENTIC_TMP" --repo-root "$REPO_ROOT" --base "$BASE_REF" --hub "$PIPELINE_DIR")
+  [[ "$STAGED" == "true" ]] && HTML_ARGS+=(--staged)
+  [[ ${#FILES[@]} -gt 0 ]] && HTML_ARGS+=(--files-mode)
+  [[ "$OPEN_REPORT" == "true" && "$JSON_OUT" != "true" ]] && HTML_ARGS+=(--open)
+  REPORT_URI="$(python3 "${SCRIPT_DIR}/metrics/render-report.py" "${HTML_ARGS[@]}" 2>"${AGENTIC_TMP}/report-stderr.txt" || true)"
+  if [[ -n "$REPORT_URI" && "$JSON_OUT" != "true" ]]; then
+    echo ""
+    echo "📄 HTML report: ${REPORT_URI}"
+    echo "   Open it in a browser (Cmd-click the link). It is stored outside your repo, so it is never committed."
+  fi
+fi
 
 STATUS=$(jq -r '.status // "n/a"' "${AGENTIC_TMP}/gate-result.json" 2>/dev/null || echo n/a)
 

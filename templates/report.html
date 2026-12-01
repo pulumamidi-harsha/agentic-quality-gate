@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '__AQG_SCRIPT_HASH__'; style-src '__AQG_STYLE_HASH__'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Quality gate report</title>
+<style id="aqg-style">
+:root {
+  --bg: #f2f5f8;
+  --surface: #ffffff;
+  --surface-2: #eaeff4;
+  --ink: #0e2233;
+  --muted: #475a6b;
+  --line: #d3dce5;
+  --accent: #00659f;
+  --pass: #17703a;
+  --pass-bg: #e3f4e9;
+  --warn: #7a4e00;
+  --warn-bg: #fff1cc;
+  --fail: #b0231b;
+  --fail-bg: #fde7e4;
+  --info: #3a5266;
+  --info-bg: #e7edf3;
+  --code-bg: #f6f8fa;
+  --hl: #fff4c2;
+  --radius: 10px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09141d;
+    --surface: #102130;
+    --surface-2: #172e42;
+    --ink: #e8f0f6;
+    --muted: #a3b6c6;
+    --line: #26425a;
+    --accent: #66c7f4;
+    --pass: #7bdc9a;
+    --pass-bg: #123624;
+    --warn: #f3bd5a;
+    --warn-bg: #3b2c0b;
+    --fail: #ff9088;
+    --fail-bg: #431a17;
+    --info: #b4c6d4;
+    --info-bg: #1c3347;
+    --code-bg: #0b1823;
+    --hl: #4a3f12;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--sans); font-variant-numeric: tabular-nums;
+}
+a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+h2 { font-size: 1.25rem; font-weight: 650; }
+.muted { color: var(--muted); }
+
+/* header */
+.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; padding-top: 16px; padding-bottom: 14px; }
+.repo { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
+.crumbs { color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+.crumbs span + span::before { content: "/"; margin-right: 14px; color: var(--line); }
+.when { color: var(--muted); font-size: 0.9rem; }
+.stale { color: var(--warn); font-weight: 600; }
+
+nav.sections { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+nav.sections .wrap { display: flex; gap: 4px; overflow-x: auto; padding-top: 6px; padding-bottom: 6px; }
+nav.sections a { text-decoration: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; white-space: nowrap; font-weight: 550; }
+nav.sections a:hover { background: var(--surface-2); color: var(--ink); }
+nav.sections .n { margin-left: 6px; font-size: 0.8rem; background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
+
+main { padding: 24px 0 56px; }
+section.block { margin-top: 36px; scroll-margin-top: 56px; }
+section.block > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
+section.block > header p { margin: 0; color: var(--muted); }
+
+/* verdict */
+.verdict { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.verdict .state { padding: 24px 28px; border-left: 10px solid var(--v); }
+.verdict.pass { --v: var(--pass); }
+.verdict.warn { --v: var(--warn); }
+.verdict.fail { --v: var(--fail); }
+.verdict.na { --v: var(--info); }
+.verdict .word { display: flex; align-items: center; gap: 14px; font-size: 2.6rem; font-weight: 750; letter-spacing: -0.02em; color: var(--v); }
+.verdict .word svg { width: 44px; height: 44px; flex: none; }
+.verdict .lead { margin: 6px 0 0; font-size: 1.05rem; }
+.verdict ul { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.verdict li { display: flex; gap: 8px; align-items: baseline; }
+.verdict li::before { content: "•"; color: var(--v); font-weight: 700; }
+.verdict .note { margin: 14px 0 0; color: var(--muted); font-size: 0.9rem; }
+.verdict .facts { margin: 0; padding: 24px 28px; background: var(--surface-2); display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; align-content: start; }
+.facts div { min-width: 0; }
+.facts dt { color: var(--muted); font-size: 0.85rem; }
+.facts dd { margin: 0; font-size: 1.6rem; font-weight: 700; }
+.run-again { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
+.run-again code { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); }
+
+.banner { margin-top: 16px; border: 1px solid var(--fail); background: var(--fail-bg); color: var(--fail); border-radius: var(--radius); padding: 12px 16px; font-weight: 600; }
+
+/* conditions */
+.conds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.cond { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 8px; border-top: 5px solid var(--c); }
+.cond.pass { --c: var(--pass); } .cond.warn { --c: var(--warn); } .cond.fail { --c: var(--fail); } .cond.info, .cond.na { --c: var(--line); }
+.cond .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cond h3 { font-size: 1rem; font-weight: 650; }
+.cond .val { font-size: 2rem; font-weight: 750; letter-spacing: -0.02em; }
+.cond .req { color: var(--muted); font-size: 0.88rem; }
+.gauge { position: relative; height: 12px; border-radius: 999px; background: var(--surface-2); margin: 6px 0 2px; }
+.gauge .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--c); width: var(--w, 0%); }
+.gauge .tick { position: absolute; top: -5px; bottom: -5px; width: 3px; background: var(--ink); border-radius: 2px; left: var(--t, 50%); transform: translateX(-1px); }
+@keyframes grow { from { width: 0; } }
+@media (prefers-reduced-motion: no-preference) { .gauge .fill { animation: grow 0.8s cubic-bezier(.2,.7,.2,1) both; } }
+.chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; font-weight: 650; white-space: nowrap; background: var(--info-bg); color: var(--info); }
+.chip.pass { background: var(--pass-bg); color: var(--pass); }
+.chip.warn, .chip.warning { background: var(--warn-bg); color: var(--warn); }
+.chip.fail, .chip.error { background: var(--fail-bg); color: var(--fail); }
+
+/* issues */
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 7px 14px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 650; }
+.filters select, .filters input[type="search"] { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+.filters input[type="search"] { min-width: 220px; flex: 1 1 220px; }
+.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; min-height: 34px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn.small { padding: 3px 10px; min-height: 28px; font-size: 0.85rem; }
+.activefile { display: inline-flex; gap: 6px; align-items: center; }
+.group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+.group > summary { cursor: pointer; padding: 10px 16px; font-family: var(--mono); font-size: 0.92rem; font-weight: 600; background: var(--surface-2); display: flex; justify-content: space-between; gap: 12px; }
+.group > summary .cnt { font-family: var(--sans); color: var(--muted); font-weight: 500; }
+.issue { border-top: 1px solid var(--line); }
+.issue > summary { cursor: pointer; padding: 10px 16px; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; }
+.issue > summary:hover { background: var(--surface-2); }
+.issue .msg { min-width: 0; overflow-wrap: anywhere; }
+.issue .loc { color: var(--muted); font-family: var(--mono); font-size: 0.85rem; white-space: nowrap; }
+.issue .body { padding: 4px 16px 16px 16px; display: grid; gap: 12px; }
+.issue dl { margin: 0; display: grid; grid-template-columns: 6.5rem 1fr; gap: 8px 12px; }
+.issue dt { color: var(--muted); font-weight: 600; }
+.issue dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+pre.code { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; overflow: auto; padding: 8px 0; font-family: var(--mono); font-size: 0.85rem; line-height: 1.55; }
+pre.code .row { display: grid; grid-template-columns: 4.2ch 1fr; padding: 0 12px 0 0; min-width: max-content; }
+pre.code .row.hl { background: var(--hl); }
+pre.code .no { text-align: right; padding-right: 12px; color: var(--muted); user-select: none; }
+pre.code .src { white-space: pre; }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted); }
+.empty strong { display: block; color: var(--ink); font-size: 1.05rem; margin-bottom: 4px; }
+
+/* tables */
+.tablewrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+thead th { border-top: 0; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+td.num, th.num { text-align: right; }
+td.path { font-family: var(--mono); font-size: 0.9rem; overflow-wrap: anywhere; }
+.linklike { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; font-family: var(--mono); text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.mini { display: inline-block; width: 90px; height: 8px; border-radius: 999px; background: var(--surface-2); vertical-align: middle; margin-right: 8px; overflow: hidden; }
+.mini i { display: block; height: 100%; width: var(--w, 0%); background: var(--c, var(--pass)); }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.card h3 { font-size: 1rem; margin-bottom: 8px; }
+.card ul { margin: 0; padding-left: 18px; }
+.card li { margin: 4px 0; overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+
+.hist { list-style: none; margin: 0; padding: 12px 16px; display: flex; gap: 10px; align-items: flex-end; height: 120px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+.hist li { flex: 0 0 22px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.hist .bar { width: 100%; min-height: 6px; border-radius: 4px 4px 0 0; background: var(--c); height: var(--h, 6px); }
+.hist .pass { --c: var(--pass); } .hist .warn { --c: var(--warn); } .hist .fail { --c: var(--fail); } .hist .na { --c: var(--info); }
+.hist li.now .bar { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.88rem; padding: 18px 0 40px; }
+footer p { margin: 4px 0; overflow-wrap: anywhere; }
+
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 8px; font-weight: 600; opacity: 0; pointer-events: none; }
+.toast.on { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .toast { transition: opacity 0.2s; } }
+
+@media (max-width: 760px) {
+  .verdict { grid-template-columns: 1fr; }
+  .verdict .word { font-size: 2rem; }
+  .issue > summary { grid-template-columns: auto 1fr; }
+  .issue .loc { grid-column: 2; }
+  .issue dl { grid-template-columns: 1fr; }
+}
+@media print {
+  nav.sections, .filters, .btn, .toast { display: none !important; }
+  details { display: block; } details > * { display: block; }
+  body { background: #fff; color: #000; }
+}
+</style>
+</head>
+<body>
+<noscript><p>This report needs JavaScript to render. The raw results are in the JSON block in this file.</p></noscript>
+<div id="app"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script id="aqg-data" type="application/json">__AQG_DATA__</script>
+<script id="aqg-app">
+(function () {
+  'use strict';
+  var D;
+  try { D = JSON.parse(document.getElementById('aqg-data').textContent); }
+  catch (e) { document.getElementById('app').textContent = 'The report data could not be read.'; return; }
+
+  /* ---------- helpers (the page is built from text nodes only, never from markup strings) ---------- */
+  function append(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { append(el, x); }); return; }
+    if (typeof c === 'string' || typeof c === 'number') { el.appendChild(document.createTextNode(String(c))); return; }
+    el.appendChild(c);
+  }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v == null || v === false) return;
+        if (k === 'class') el.className = v;
+        else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v === true ? '' : String(v));
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    return el;
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  function pct(v) { return v == null ? 'n/a' : (Math.round(v * 10) / 10) + '%'; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  function toast(msg) {
+    var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast on';
+    setTimeout(function () { t.className = 'toast'; }, 1600);
+  }
+  function copy(text, okMsg) {
+    function fallback() {
+      var ta = h('textarea', { 'aria-hidden': 'true' }); ta.value = text;
+      ta.style.setProperty('position', 'fixed'); ta.style.setProperty('opacity', '0');
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta); toast(ok ? okMsg : 'Copy failed. Select the text manually.');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
+    } else { fallback(); }
+  }
+  function ago(ts) {
+    var s = Math.max(0, Math.round(Date.now() / 1000 - ts));
+    if (s < 60) return 'just now';
+    if (s < 3600) return plural(Math.round(s / 60), 'minute') + ' ago';
+    if (s < 86400) return plural(Math.round(s / 3600), 'hour') + ' ago';
+    return plural(Math.round(s / 86400), 'day') + ' ago';
+  }
+  function when(ts) { return new Date(ts * 1000).toLocaleString(); }
+  function svgIcon(kind) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-width', '2.6'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('d', kind === 'pass' ? 'M4 12.5l5 5L20 6.5' : kind === 'fail' ? 'M6 6l12 12M18 6L6 18' : kind === 'warn' ? 'M12 4v10M12 19v.5' : 'M5 12h14');
+    s.appendChild(p); return s;
+  }
+
+  var STATE_TEXT = { pass: 'Passed', warn: 'Warning', fail: 'Failed', info: 'Not enforced', na: 'Not measured' };
+  var VERDICT = {
+    pass: { word: 'Pass', lead: 'Nothing blocks your pull request.' },
+    warn: { word: 'Warnings', lead: 'You can open the pull request, but review these first.' },
+    fail: { word: 'Fail', lead: 'Fix these before you open the pull request.' },
+    na: { word: 'No result', lead: 'The gate did not produce a verdict.' }
+  };
+  var CATEGORY = { security: 'Security', secret: 'Secret', complexity: 'Complexity', duplication: 'Duplication', coverage: 'Coverage', smell: 'Code smell', bug: 'Bug', dependency: 'Dependency', iac: 'Infrastructure', other: 'Other' };
+  var WHY = {
+    security: 'Patterns like this are the usual route for injection, XSS and weak-crypto bugs. Reviewers and CI treat them as blockers.',
+    secret: 'A secret committed to git stays in history and works for anyone who can read the repository. Rotate it first, then remove it from the code.',
+    complexity: 'Functions with many branches are hard to test and change safely, and defects cluster there.',
+    duplication: 'Copied code gets fixed in one place and forgotten in the other.',
+    coverage: 'Lines that no test runs can break silently the next time someone changes them.',
+    smell: 'The scanner flagged this as likely to cause defects or maintenance cost.',
+    bug: 'The scanner flagged this as a likely defect.',
+    dependency: 'A vulnerable or risky dependency is part of your attack surface.',
+    iac: 'Infrastructure that is misconfigured can expose data or services.',
+    other: 'The scanner flagged this for review.'
+  };
+  var SEV_RANK = { error: 0, warning: 1, info: 2 };
+  var SEV_TEXT = { error: 'Error', warning: 'Warning', info: 'Info' };
+  var SEV_CHIP = { error: 'error', warning: 'warning', info: 'info' };
+
+  var state = { sev: 'all', cat: 'all', file: null, q: '' };
+  var refs = {};
+
+  /* ---------- header + verdict ---------- */
+  function header() {
+    var m = D.meta;
+    var whenEl = h('div', { class: 'when' }, 'Generated ', h('time', { datetime: new Date(m.generated_ts * 1000).toISOString() }, when(m.generated_ts)), ' ');
+    var agoEl = h('span', {}, '(' + ago(m.generated_ts) + ')');
+    whenEl.appendChild(agoEl);
+    refs.agoEl = agoEl; refs.whenEl = whenEl;
+    return h('header', { class: 'top' }, h('div', { class: 'wrap' },
+      h('div', {},
+        h('h1', { class: 'repo' }, m.repo_name),
+        h('div', { class: 'crumbs' },
+          m.branch ? h('span', {}, 'Branch ' + m.branch + (m.head_sha ? ' @ ' + m.head_sha : '')) : null,
+          h('span', {}, m.scope),
+          h('span', {}, 'Profile ' + (m.profile || 'default') + ', ' + (m.mode || 'advisory') + ' mode'))),
+      whenEl));
+  }
+
+  function verdict() {
+    var g = D.gate, st = g.status || 'na', v = VERDICT[st] || VERDICT.na;
+    var reasons = [].concat(g.fail_reasons || [], (g.warn_reasons || []).filter(function (r) { return r.indexOf('skipped') !== 0; }));
+    var skipped = (g.warn_reasons || []).filter(function (r) { return r.indexOf('skipped') === 0; });
+    var issues = D.findings.filter(function (f) { return f.category !== 'tooling'; }).length;
+    var stateEl = h('div', { class: 'state' },
+      h('h2', { class: 'word', id: 'verdict-h' }, svgIcon(st), v.word),
+      h('p', { class: 'lead' }, v.lead),
+      reasons.length ? h('ul', {}, reasons.map(function (r) { return h('li', {}, r); })) : null,
+      skipped.length ? h('p', { class: 'note' }, 'Coverage, duplication and complexity limits were not enforced because this change has only ' + g.new_lines + ' new lines (the limits start at ' + g.min_new_lines + ').') : null,
+      h('p', { class: 'note' }, g.blocking ? 'This run is set to block. Fix the failures and run the gate again.' : 'Advisory: nothing is blocked by this report. The pull request check in CI is still the merge authority.'));
+    var facts = h('dl', { class: 'facts' },
+      h('div', {}, h('dt', {}, 'New lines checked'), h('dd', {}, g.new_lines)),
+      h('div', {}, h('dt', {}, 'Changed files'), h('dd', {}, D.files.length)),
+      h('div', {}, h('dt', {}, 'Issues found'), h('dd', {}, issues)),
+      h('div', {}, h('dt', {}, 'Scanners'), h('dd', {}, D.engines.filter(function (e) { return e.status === 'ok'; }).length + '/' + D.engines.length)),
+      h('div', { class: 'run-again' }, 'Run again:', h('code', {}, D.meta.command),
+        h('button', { class: 'btn small', type: 'button', onclick: function () { copy(D.meta.command, 'Command copied'); } }, 'Copy'),
+        h('span', {}, 'then refresh this page')));
+    var failedEng = D.engines.filter(function (e) { return e.status === 'failed'; });
+    return h('section', { 'aria-labelledby': 'verdict-h' },
+      h('div', { class: 'verdict ' + st }, stateEl, facts),
+      failedEng.length ? h('div', { class: 'banner', role: 'alert' }, 'Scanner failed: ' + failedEng.map(function (e) { return e.name + ' (' + e.reason + ')'; }).join('; ') + '. An empty result from a failed scanner is not a clean result.') : null);
+  }
+
+  /* ---------- conditions ---------- */
+  function gauge(c) {
+    var t = c.threshold, v = c.value == null ? 0 : c.value;
+    var max = c.op === 'min' ? 100 : Math.max(t * 2, v * 1.15, 1);
+    var fillW = Math.min(100, Math.max(0, v / max * 100));
+    var g = h('div', { class: 'gauge', role: 'img', 'aria-label': c.label + ' is ' + c.display + '; required ' + (c.op === 'min' ? 'at least ' : 'at most ') + c.threshold_display },
+      h('div', { class: 'fill' }), h('div', { class: 'tick' }));
+    g.firstChild.style.setProperty('--w', fillW + '%');
+    g.lastChild.style.setProperty('--t', Math.min(100, t / max * 100) + '%');
+    return g;
+  }
+  function conditions() {
+    return h('section', { class: 'block', id: 'conditions', 'aria-labelledby': 'cond-h' },
+      h('header', {}, h('h2', { id: 'cond-h' }, 'Gate conditions'), h('p', {}, 'What the gate measured on your new code, and the limit it checks against.')),
+      h('ul', { class: 'conds' }, D.conditions.map(function (c) {
+        return h('li', { class: 'cond ' + c.state },
+          h('div', { class: 'row' }, h('h3', {}, c.label), h('span', { class: 'chip ' + c.state }, STATE_TEXT[c.state])),
+          h('div', { class: 'val' }, c.display),
+          c.kind === 'ratio' && c.value != null ? gauge(c) : null,
+          h('div', { class: 'req' }, c.detail));
+      })));
+  }
+
+  /* ---------- issues ---------- */
+  function shortMsg(s) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 160 ? s.slice(0, 157) + '...' : s; }
+  function locText(f) {
+    if (!f.start_line) return '';
+    return 'line ' + f.start_line + (f.end_line && f.end_line !== f.start_line ? '-' + f.end_line : '');
+  }
+  function snippet(f) {
+    if (f.snippet_hidden) return h('p', { class: 'muted' }, 'The code is hidden because this looks like a secret. Open ' + f.path + ' at ' + locText(f) + ' in your editor.');
+    if (!f.snippet) return null;
+    var s = f.snippet, rows = s.lines.map(function (line, i) {
+      var n = s.start + i, on = n >= s.hl[0] && n <= s.hl[1];
+      return h('span', { class: 'row' + (on ? ' hl' : '') }, h('span', { class: 'no' }, n), h('span', { class: 'src' }, line === '' ? ' ' : line));
+    });
+    var pre = h('pre', { class: 'code', tabindex: '0', 'aria-label': 'Code around ' + f.path + ' ' + locText(f) });
+    rows.forEach(function (r) { pre.appendChild(r); });
+    return pre;
+  }
+  function issue(f) {
+    var loc = f.path ? f.path + (f.start_line ? ':' + f.start_line : '') : '';
+    var body = h('div', { class: 'body' },
+      h('dl', {},
+        h('dt', {}, 'What'), h('dd', {}, f.message),
+        h('dt', {}, 'Why it matters'), h('dd', {}, WHY[f.category] || WHY.other),
+        f.remediation ? [h('dt', {}, 'How to fix'), h('dd', {}, f.remediation)] : null,
+        h('dt', {}, 'Rule'), h('dd', { class: 'mono' }, f.engine + ' / ' + f.rule_id)),
+      snippet(f),
+      h('div', {},
+        loc ? h('button', { class: 'btn small', type: 'button', onclick: function () { copy(loc, 'Location copied'); } }, 'Copy location') : null, ' ',
+        h('button', { class: 'btn small', type: 'button', onclick: function () { copy(fixPrompt([f]), 'Fix prompt copied'); } }, 'Copy as fix prompt')));
+    return h('details', { class: 'issue' },
+      h('summary', {},
+        h('span', { class: 'chip ' + SEV_CHIP[f.severity] }, SEV_TEXT[f.severity] || f.severity),
+        h('span', { class: 'msg' }, shortMsg(f.message)),
+        h('span', { class: 'loc' }, locText(f))),
+      body);
+  }
+  function fixPrompt(list) {
+    var lines = ['Fix these quality-gate findings in ' + D.meta.repo_name + (D.meta.branch ? ' (branch ' + D.meta.branch + ')' : '') + '. Apply the smallest correct change for each, then run ' + D.meta.command + ' again.', ''];
+    list.forEach(function (f, i) {
+      lines.push((i + 1) + '. [' + (f.severity || 'info') + '] ' + (f.path || 'repository') + (f.start_line ? ':' + f.start_line : '') + ' - ' + shortMsg(f.message));
+      lines.push('   Rule: ' + f.engine + ' / ' + f.rule_id);
+      if (f.remediation) lines.push('   Fix: ' + shortMsg(f.remediation));
+    });
+    return lines.join('\n');
+  }
+  function visibleFindings() {
+    var q = state.q.toLowerCase();
+    return D.findings.filter(function (f) {
+      if (f.category === 'tooling') return false;
+      if (state.sev !== 'all' && f.severity !== state.sev) return false;
+      if (state.cat !== 'all' && f.category !== state.cat) return false;
+      if (state.file && f.path !== state.file) return false;
+      if (q && (f.message + ' ' + (f.path || '') + ' ' + f.rule_id).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function renderIssues() {
+    var list = visibleFindings(), box = refs.issueList;
+    clear(box);
+    refs.count.textContent = 'Showing ' + list.length + ' of ' + refs.total;
+    refs.fileFilter.hidden = !state.file;
+    refs.fileName.textContent = state.file || '';
+    if (!list.length) {
+      box.appendChild(refs.total === 0
+        ? h('div', { class: 'empty' }, h('strong', {}, 'No issues in the changed code.'), 'The scanners found nothing to report in ' + plural(D.files.length, 'changed file') + '.')
+        : h('div', { class: 'empty' }, h('strong', {}, 'No issues match these filters.'), 'Clear a filter to see the rest.'));
+      return;
+    }
+    var groups = {}, order = [];
+    list.forEach(function (f) { var k = f.path || 'Repository-wide'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(f); });
+    order.forEach(function (k, gi) {
+      var items = groups[k].slice().sort(function (a, b) { return (SEV_RANK[a.severity] - SEV_RANK[b.severity]) || ((a.start_line || 0) - (b.start_line || 0)); });
+      var d = h('details', { class: 'group', open: gi < 6 }, h('summary', {}, h('span', {}, k), h('span', { class: 'cnt' }, plural(items.length, 'issue'))));
+      items.forEach(function (f) { d.appendChild(issue(f)); });
+      box.appendChild(d);
+    });
+  }
+  function issues() {
+    var real = D.findings.filter(function (f) { return f.category !== 'tooling'; });
+    refs.total = real.length;
+    var cats = {}; real.forEach(function (f) { cats[f.category] = true; });
+    var sevBtns = [['all', 'All'], ['error', 'Errors'], ['warning', 'Warnings'], ['info', 'Info']].map(function (p) {
+      var b = h('button', { type: 'button', 'aria-pressed': p[0] === state.sev ? 'true' : 'false', onclick: function () {
+        state.sev = p[0]; Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); renderIssues();
+      } }, p[1]);
+      return b;
+    });
+    var sel = h('select', { 'aria-label': 'Filter by category', onchange: function () { state.cat = sel.value; renderIssues(); } },
+      h('option', { value: 'all' }, 'All categories'),
+      Object.keys(cats).sort().map(function (c) { return h('option', { value: c }, CATEGORY[c] || c); }));
+    var search = h('input', { type: 'search', placeholder: 'Search message, file or rule', 'aria-label': 'Search issues', oninput: function () { state.q = search.value; renderIssues(); } });
+    refs.count = h('span', { class: 'muted', role: 'status' });
+    refs.fileName = h('code', {});
+    refs.fileFilter = h('span', { class: 'chip activefile', hidden: true }, 'File: ', refs.fileName,
+      h('button', { class: 'btn small', type: 'button', onclick: function () { state.file = null; renderIssues(); } }, 'Clear'));
+    refs.issueList = h('div', {});
+    var sec = h('section', { class: 'block', id: 'issues', 'aria-labelledby': 'issues-h' },
+      h('header', {}, h('h2', { id: 'issues-h' }, 'Issues'),
+        h('button', { class: 'btn primary', type: 'button', onclick: function () { var l = visibleFindings(); if (!l.length) { toast('Nothing to copy'); return; } copy(fixPrompt(l), 'Fix prompt for ' + plural(l.length, 'issue') + ' copied'); } }, 'Copy shown issues as a fix prompt')),
+      h('div', { class: 'filters' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Filter by severity' }, sevBtns), sel, search, refs.fileFilter, refs.count),
+      refs.issueList,
+      D.findings_truncated ? h('p', { class: 'muted' }, D.findings_truncated + ' more issues are not shown. Run run-qg in the terminal for the full list.') : null);
+    renderIssues();
+    return sec;
+  }
+
+  /* ---------- files ---------- */
+  function files() {
+    function showFile(p) { state.file = p; renderIssues(); document.getElementById('issues').scrollIntoView(); }
+    var rows = D.files.map(function (f) {
+      var cov = f.coverage;
+      return h('tr', {},
+        h('td', { class: 'path' }, f.issues ? h('button', { class: 'linklike', type: 'button', onclick: function () { showFile(f.path); } }, f.path) : f.path),
+        h('td', { class: 'num' }, f.new_lines == null ? 'n/a' : f.new_lines),
+        h('td', { class: 'num' }, f.errors ? h('span', { class: 'chip error' }, f.errors + ' errors') : '', f.errors && f.warnings ? ' ' : '', f.warnings ? h('span', { class: 'chip warning' }, f.warnings + ' warnings') : '', !f.errors && !f.warnings ? (f.issues ? plural(f.issues, 'note') : '0') : ''),
+        h('td', {}, cov ? coverageCell(cov.pct, cov.covered + '/' + cov.coverable + ' lines') : (f.unmeasured ? h('span', { class: 'muted' }, 'not in a coverage report') : h('span', { class: 'muted' }, 'no coverable lines'))));
+    });
+    return h('section', { class: 'block', id: 'files', 'aria-labelledby': 'files-h' },
+      h('header', {}, h('h2', { id: 'files-h' }, 'Changed files'), h('p', {}, 'Select a file name to list only its issues.')),
+      D.files.length ? h('div', { class: 'tablewrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'File'), h('th', { scope: 'col', class: 'num' }, 'New lines'), h('th', { scope: 'col', class: 'num' }, 'Issues'), h('th', { scope: 'col' }, 'Coverage on new lines'))),
+        h('tbody', {}, rows))) : h('div', { class: 'empty' }, h('strong', {}, 'No changed files.'), 'Make a change on your branch, then run the gate again.'));
+  }
+  function coverageCell(p, label) {
+    var thr = D.coverage.threshold, ok = p >= thr;
+    var m = h('span', { class: 'mini', 'aria-hidden': 'true' }, h('i', {}));
+    m.firstChild.style.setProperty('--w', Math.min(100, p) + '%');
+    m.firstChild.style.setProperty('--c', ok ? 'var(--pass)' : 'var(--warn)');
+    return h('span', {}, m, pct(p), ' ', h('span', { class: 'muted' }, '(' + label + ')'));
+  }
+
+  /* ---------- coverage + maintainability ---------- */
+  function coverage() {
+    var c = D.coverage, uncovered = (c.files || []).filter(function (f) { return f.uncovered_ranges && f.uncovered_ranges.length; });
+    var ranges = function (r) { return r.map(function (x) { return x[0] === x[1] ? 'line ' + x[0] : 'lines ' + x[0] + '-' + x[1]; }).join(', '); };
+    return h('section', { class: 'block', id: 'coverage', 'aria-labelledby': 'cov-h' },
+      h('header', {}, h('h2', { id: 'cov-h' }, 'Coverage on new code'), h('p', {}, c.pct == null ? 'No coverage measured.' : pct(c.pct) + ' of new executable lines are run by tests (limit ' + c.threshold + '%).')),
+      h('div', { class: 'cols' },
+        h('div', { class: 'card' }, h('h3', {}, 'Lines your tests do not run'),
+          uncovered.length ? h('ul', {}, uncovered.map(function (f) { return h('li', {}, h('code', {}, f.path), ': ' + ranges(f.uncovered_ranges)); }))
+            : h('p', { class: 'muted' }, c.pct == null ? 'Nothing to show.' : 'Every measured new line is covered.')),
+        h('div', { class: 'card' }, h('h3', {}, 'How this was measured'),
+          h('dl', { class: 'kv' },
+            h('dt', {}, 'Report'), h('dd', {}, (c.reports || []).length ? c.reports.map(function (r) { return r.format + ' (' + r.file + ')'; }).join(', ') : 'none found'),
+            h('dt', {}, 'Tests'), h('dd', {}, c.tests ? (c.tests.ran ? 'Ran ' + (c.tests.command || 'tests') + (c.tests.seconds ? ' in ' + Math.round(c.tests.seconds) + 's' : '') : (c.tests.reason || 'Not run')) : 'Not run'),
+            h('dt', {}, 'Freshness'), h('dd', {}, c.stale ? 'The report is older than your changes. Run tests again.' : 'Up to date'),
+            h('dt', {}, 'Not in a report'), h('dd', {}, (c.unmeasured || []).length ? c.unmeasured.join(', ') : 'none')))));
+  }
+  function maintain() {
+    var cx = D.complexity, dp = D.duplication;
+    return h('section', { class: 'block', id: 'maintain', 'aria-labelledby': 'mnt-h' },
+      h('header', {}, h('h2', { id: 'mnt-h' }, 'Complexity and duplication')),
+      h('div', { class: 'cols' },
+        h('div', { class: 'card' }, h('h3', {}, 'Most complex functions in changed files'),
+          cx.top.length ? h('ul', {}, cx.top.map(function (f) { return h('li', {}, h('strong', {}, 'Complexity ' + f.ccn), ' ', h('code', {}, f.function), ' in ', h('code', {}, f.file + ':' + f.start), f.ccn > cx.threshold ? ' (over the limit of ' + cx.threshold + ')' : ''); }))
+            : h('p', { class: 'muted' }, 'No functions were measured.')),
+        h('div', { class: 'card' }, h('h3', {}, 'Duplicated blocks'),
+          dp.blocks.length ? h('ul', {}, dp.blocks.map(function (b) { return h('li', {}, h('code', {}, b.path + ':' + b.start + (b.end && b.end !== b.start ? '-' + b.end : '')), ' (' + plural(b.lines, 'line') + ')', b.other ? [' also in ', h('code', {}, b.other)] : null); }))
+            : h('p', { class: 'muted' }, dp.measured ? 'No duplicated blocks in your new code.' : 'Duplication was not measured.'))));
+  }
+
+  /* ---------- engines + history ---------- */
+  function engines() {
+    return h('section', { class: 'block', id: 'engines', 'aria-labelledby': 'eng-h' },
+      h('header', {}, h('h2', { id: 'eng-h' }, 'Scanners'), h('p', {}, 'Every scanner must run for a clean result to count.')),
+      h('div', { class: 'tablewrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Scanner'), h('th', { scope: 'col' }, 'Status'), h('th', { scope: 'col' }, 'Detail'))),
+        h('tbody', {}, D.engines.map(function (e) {
+          var cls = e.status === 'ok' ? 'pass' : e.status === 'failed' ? 'fail' : 'info';
+          return h('tr', {}, h('td', {}, e.name), h('td', {}, h('span', { class: 'chip ' + cls }, e.status === 'ok' ? 'Ran' : e.status === 'failed' ? 'Failed' : 'Skipped')), h('td', { class: 'muted' }, e.reason || ''));
+        })))));
+  }
+  function history() {
+    var rows = D.history;
+    if (rows.length < 2) return h('section', { class: 'block', id: 'history', 'aria-labelledby': 'his-h' },
+      h('header', {}, h('h2', { id: 'his-h' }, 'History')), h('div', { class: 'empty' }, h('strong', {}, 'Not enough runs yet.'), 'After a few runs of this repository, a trend of results appears here.'));
+    var max = Math.max.apply(null, rows.map(function (r) { return r.issues; }).concat([1]));
+    var strip = h('ol', { class: 'hist', 'aria-label': 'Last ' + rows.length + ' runs, oldest first. Bar height is the number of issues.' }, rows.map(function (r, i) {
+      var bar = h('div', { class: 'bar' }); bar.style.setProperty('--h', Math.max(6, r.issues / max * 90) + 'px');
+      return h('li', { class: (r.status || 'na') + (i === rows.length - 1 ? ' now' : ''), title: when(r.ts) + ': ' + (STATE_TEXT[r.status] || r.status) + ', ' + plural(r.issues, 'issue') + (r.coverage != null ? ', coverage ' + pct(r.coverage) : '') }, bar, h('span', { class: 'sr' }, when(r.ts) + ' ' + r.status + ' ' + plural(r.issues, 'issue')));
+    }));
+    return h('section', { class: 'block', id: 'history', 'aria-labelledby': 'his-h' },
+      h('header', {}, h('h2', { id: 'his-h' }, 'History'), h('p', {}, 'Last ' + rows.length + ' runs on this machine. Height is the issue count; color is the result.')), strip);
+  }
+  function footer() {
+    return h('footer', {}, h('div', { class: 'wrap' },
+      h('p', {}, 'This report is a local file, stored outside your repository so it is never committed. It is overwritten on each run.'),
+      h('p', {}, 'Location: ' + D.meta.report_path),
+      h('p', {}, 'Agentic quality gate' + (D.meta.hub_version ? ' ' + D.meta.hub_version : '') + '. The pull request check in CI remains the merge authority.')));
+  }
+
+  /* ---------- assemble ---------- */
+  var app = document.getElementById('app');
+  document.title = (VERDICT[D.gate.status] || VERDICT.na).word + ' - ' + D.meta.repo_name + ' - Quality gate';
+  var realCount = D.findings.filter(function (f) { return f.category !== 'tooling'; }).length;
+  app.appendChild(header());
+  app.appendChild(h('nav', { class: 'sections', 'aria-label': 'Report sections' }, h('div', { class: 'wrap' },
+    h('a', { href: '#conditions' }, 'Conditions'),
+    h('a', { href: '#issues' }, 'Issues', h('span', { class: 'n' }, realCount)),
+    h('a', { href: '#files' }, 'Files', h('span', { class: 'n' }, D.files.length)),
+    h('a', { href: '#coverage' }, 'Coverage'),
+    h('a', { href: '#maintain' }, 'Complexity'),
+    h('a', { href: '#engines' }, 'Scanners'),
+    h('a', { href: '#history' }, 'History'))));
+  var main = h('main', {}, h('div', { class: 'wrap' }, verdict(), conditions(), issues(), files(), coverage(), maintain(), engines(), history()));
+  app.appendChild(main);
+  app.appendChild(footer());
+
+  function tick() {
+    refs.agoEl.textContent = '(' + ago(D.meta.generated_ts) + ')';
+    var old = Date.now() / 1000 - D.meta.generated_ts > 3600;
+    if (old && !refs.stale) {
+      refs.stale = h('span', { class: 'stale' }, ' This report may be out of date. Run ' + D.meta.command + ' again.');
+      refs.whenEl.appendChild(refs.stale);
+    }
+  }
+  tick(); setInterval(tick, 30000);
+})();
+</script>
+</body>
+</html>

@@ -214,7 +214,15 @@ def main() -> int:
         coverable_total += len(coverable)
         measured.append(cf)
         pct = 100.0 * covered / len(coverable)
-        per_file.append({"path": cf, "pct": round(pct, 1), "covered": covered, "coverable": len(coverable)})
+        per_file.append(
+            {
+                "path": cf,
+                "pct": round(pct, 1),
+                "covered": covered,
+                "coverable": len(coverable),
+                "uncovered_ranges": cl.compress_ranges(uncovered) if uncovered else [],
+            }
+        )
         if uncovered and pct + 1e-6 < threshold:
             ranges = cl.compress_ranges(uncovered)
             findings.append(
